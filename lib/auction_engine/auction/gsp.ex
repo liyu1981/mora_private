@@ -1,9 +1,9 @@
-defmodule Mora.Auction.GSP do
-  alias Mora.Auction.Generic, as: AG
+defmodule Mora.AuctionEngine.Auction.GSP do
+  alias Mora.AuctionEngine.Types, as: T
 
   @last_bid_price 0
 
-  @spec do_auction(AG.auction_request()) :: AG.auction_results()
+  @spec do_auction(T.auction_request()) :: T.auction_results()
   def do_auction(req) do
     # IO.inspect(req)
     do_second_price_auction(req)

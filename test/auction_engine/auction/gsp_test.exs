@@ -1,8 +1,8 @@
-defmodule Mora.Auction.GSPTest do
+defmodule Mora.AuctionEngine.Auction.GSPTest do
   use ExUnit.Case
-  doctest Mora
+  doctest Mora.AuctionEngine.Auction.GSP
 
-  alias Mora.Auction.GSP
+  alias Mora.AuctionEngine.Auction.GSP
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"
