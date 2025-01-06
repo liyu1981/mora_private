@@ -12,7 +12,7 @@ defmodule Mora.AuctionEngine.BidCalculatorTest do
       bid_value: %{type: :cpm, value: 0.5}
     }
     context = %{}
-    adjustments = fn x -> x end
+    adjustments = BidCalculator.genfn_bid_adjustment(0)
     assert BidCalculator.calculate_bid(bid, context, adjustments) == %{
       id: @id1,
       ecpm: 0.5
@@ -26,9 +26,9 @@ defmodule Mora.AuctionEngine.BidCalculatorTest do
     }
     ctr = 0.0005
     context = %{
-      cpc_to_cpm: fn _id, value -> value / ctr end
+      cpc_to_cpm: BidCalculator.genfn_cpc_to_cpm(ctr)
     }
-    adjustments = fn x -> x end
+    adjustments = BidCalculator.genfn_bid_adjustment(0)
     assert BidCalculator.calculate_bid(bid, context, adjustments) == %{
       id: @id1,
       ecpm: 1000
@@ -43,9 +43,9 @@ defmodule Mora.AuctionEngine.BidCalculatorTest do
     ctr = 0.0005
     cvr = 0.0001
     context = %{
-      cpa_to_cpm: fn _id, value -> value / ctr / cvr end
+      cpa_to_cpm: BidCalculator.genfn_cpa_to_cpm(ctr, cvr)
     }
-    adjustments = fn x -> x end
+    adjustments = BidCalculator.genfn_bid_adjustment(0)
     assert BidCalculator.calculate_bid(bid, context, adjustments) == %{
       id: @id1,
       ecpm: 1000_0000

@@ -31,6 +31,8 @@ defmodule Mora.AuctionEngine.Types do
   }
 
   @type bid_adjustment_fn :: (float() -> float())
+  @type cpc_to_cpm_fn :: (float() -> float())
+  @type cpa_to_cpm_fn :: (float() -> float())
 
   @type bid_calculate_context :: %{
     optional(:cpc_to_cpm) => (String.t(), float() -> float()),
