@@ -1,0 +1,82 @@
+defmodule Mora.Auction.GSPTest do
+  use ExUnit.Case
+  doctest Mora
+
+  alias Mora.Auction.GSP
+
+  @id1 "CgImZdncxoVV_oyt8HjDq"
+  @id2 "CdO_hvDqURrghhE2-1MXv"
+  @id3 "nyJIJs-CIxNB5YE5jaXKZ"
+  @id4 "bo5nqykmXdYz3QGCHur3f"
+  # @id5 "40n6N4abr4iaN7Mqrx9wb"
+  # @id6 "swbBAypvpawAzlC3iZKqB"
+  # @id7 "iqDH56mLap92D6FN-eNb4"
+  # @id8 "nltuBmr7V-YwkylIhS8hw"
+  # @id9 "__o4Kfpd18kyPf56FWCzl"
+
+  test "empty auction" do
+    req = %{
+      id: @id1,
+      bids: [],
+      slot_count: 1
+    }
+    assert Map.drop(GSP.do_auction(req), [:id]) == %{
+      req_id: @id1,
+      winning_bids: []
+    }
+  end
+
+  test "no slot auction" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.5}],
+      slot_count: 0
+    }
+    assert Map.drop(GSP.do_auction(req), [:id]) == %{
+      req_id: @id1,
+      winning_bids: []
+    }
+  end
+
+  test "normal auction" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
+      slot_count: 1
+    }
+    assert Map.drop(GSP.do_auction(req), [:id]) == %{
+      req_id: @id1,
+      winning_bids: [%{
+        bidding: %{id: @id2, ecpm: 0.7},
+        cost: 0.65
+      }]
+    }
+  end
+
+  test "full auction" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
+      slot_count: 3
+    }
+    assert Map.drop(GSP.do_auction(req), [:id]) == %{
+      req_id: @id1,
+      winning_bids: [
+        %{
+          bidding: %{id: @id2, ecpm: 0.7},
+          cost: 0.65
+        },
+        %{
+          bidding: %{id: @id4, ecpm: 0.65},
+          cost: 0.3
+        },
+        %{
+          bidding: %{id: @id3, ecpm: 0.3},
+          cost: 0
+        }
+      ]
+    }
+  end
+
+
+end
