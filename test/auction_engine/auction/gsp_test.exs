@@ -44,13 +44,14 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
       slot_count: 1
     }
-    assert Map.drop(GSP.do_auction(req), [:id]) == %{
-      req_id: @id1,
-      winning_bids: [%{
-        bidding: %{id: @id2, ecpm: 0.7},
-        cost: 0.65
-      }]
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 1
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0.65
     }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
   end
 
   test "full auction" do
@@ -59,23 +60,24 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
       slot_count: 3
     }
-    assert Map.drop(GSP.do_auction(req), [:id]) == %{
-      req_id: @id1,
-      winning_bids: [
-        %{
-          bidding: %{id: @id2, ecpm: 0.7},
-          cost: 0.65
-        },
-        %{
-          bidding: %{id: @id4, ecpm: 0.65},
-          cost: 0.3
-        },
-        %{
-          bidding: %{id: @id3, ecpm: 0.3},
-          cost: 0
-        }
-      ]
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 3
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0.65
     }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
+    assert Map.drop(Enum.at(results.winning_bids, 1), [:track_id]) == %{
+      bid: %{id: @id4, ecpm: 0.65},
+      cost: 0.3
+    }
+    assert Enum.at(results.winning_bids, 1).track_id |> String.length == 21
+    assert Map.drop(Enum.at(results.winning_bids, 2), [:track_id]) == %{
+      bid: %{id: @id3, ecpm: 0.3},
+      cost: 0
+    }
+    assert Enum.at(results.winning_bids, 2).track_id |> String.length == 21
   end
 
 

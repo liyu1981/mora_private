@@ -42,7 +42,8 @@ defmodule Mora.AuctionEngine.Auction.GSP do
       req_id: req.id,
       winning_bids: winners |> Enum.map(fn {bid, price} ->
         %{
-          bidding: bid,
+          bid: bid,
+          track_id: Nanoid.generate(),
           cost: price,
         }
       end)

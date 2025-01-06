@@ -11,7 +11,8 @@ defmodule Mora.AuctionEngine.Types do
   }
 
   @type winner_bids :: %{
-    required(:bidding) => bid(),
+    required(:bid) => bid(),
+    required(:track_id) => String.t(),
     required(:cost) => float(),
   }
 
