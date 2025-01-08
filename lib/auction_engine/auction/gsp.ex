@@ -5,7 +5,6 @@ defmodule Mora.AuctionEngine.Auction.GSP do
 
   @spec do_auction(T.auction_request()) :: T.auction_results()
   def do_auction(req) do
-    # IO.inspect(req)
     do_second_price_auction(req)
   end
 

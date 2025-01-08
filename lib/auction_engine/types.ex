@@ -8,6 +8,7 @@ defmodule Mora.AuctionEngine.Types do
     required(:id) => String.t(),
     required(:bids) => [bid()],
     required(:slot_count) => integer(),
+    optional(:slot_weights) => [float()],
   }
 
   @type winner_bids :: %{

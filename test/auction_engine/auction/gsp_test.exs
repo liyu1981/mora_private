@@ -80,5 +80,4 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     assert Enum.at(results.winning_bids, 2).track_id |> String.length == 21
   end
 
-
 end
