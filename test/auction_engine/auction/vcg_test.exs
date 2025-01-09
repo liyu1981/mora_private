@@ -3,6 +3,7 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
   doctest Mora.AuctionEngine.Auction.VCG
 
   alias Mora.AuctionEngine.Auction.VCG
+  alias Mora.AuctionEngine.Auction.GSP
 
   @tolerance 1.0e-9
 

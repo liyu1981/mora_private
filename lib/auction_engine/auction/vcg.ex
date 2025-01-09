@@ -56,6 +56,7 @@ defmodule Mora.AuctionEngine.Auction.VCG do
     without_winner_sorted_bids = sorted_bids |> Enum.reject(fn b -> b.id == bid.id end)
     alternative_winners = without_winner_sorted_bids |> Enum.take(req.slot_count)
     alternative_total_welfare = calc_total_welfare(alternative_winners, req.slot_weights)
+    # IO.inspect([total_welfare, alternative_total_welfare])
     total_welfare - alternative_total_welfare
   end
 
