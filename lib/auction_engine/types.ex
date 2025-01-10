@@ -4,11 +4,15 @@ defmodule Mora.AuctionEngine.Types do
     required(:ecpm) => float(),
   }
 
+  @type slot :: %{
+    required(:id) => String.t(),
+    optional(:ctr) => float(),
+  }
+
   @type auction_request :: %{
     required(:id) => String.t(),
     required(:bids) => [bid()],
-    required(:slot_count) => integer(),
-    optional(:slot_weights) => [float()],
+    required(:slots) => [slot()],
   }
 
   @type winner_bids :: %{

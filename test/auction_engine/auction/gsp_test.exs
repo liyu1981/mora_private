@@ -13,12 +13,15 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
   # @id7 "iqDH56mLap92D6FN-eNb4"
   # @id8 "nltuBmr7V-YwkylIhS8hw"
   # @id9 "__o4Kfpd18kyPf56FWCzl"
+  @slot_id1 "slot1"
+  @slot_id2 "slot2"
+  @slot_id3 "slot3"
 
   test "empty auction" do
     req = %{
       id: @id1,
       bids: [],
-      slot_count: 1
+      slots: [%{ id: @slot_id1 }],
     }
     assert Map.drop(GSP.do_auction(req), [:id]) == %{
       req_id: @id1,
@@ -30,7 +33,7 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.5}],
-      slot_count: 0
+      slots: [],
     }
     assert Map.drop(GSP.do_auction(req), [:id]) == %{
       req_id: @id1,
@@ -42,7 +45,7 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
-      slot_count: 1
+      slots: [%{ id: @slot_id1 }],
     }
     results = GSP.do_auction(req)
     assert results.req_id == @id1
@@ -58,7 +61,7 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
-      slot_count: 3
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }, %{ id: @slot_id3 }],
     }
     results = GSP.do_auction(req)
     assert results.req_id == @id1

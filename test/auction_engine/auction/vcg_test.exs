@@ -3,7 +3,6 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
   doctest Mora.AuctionEngine.Auction.VCG
 
   alias Mora.AuctionEngine.Auction.VCG
-  alias Mora.AuctionEngine.Auction.GSP
 
   @tolerance 1.0e-9
 
@@ -11,12 +10,16 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
   @id2 "CdO_hvDqURrghhE2-1MXv"
   @id3 "nyJIJs-CIxNB5YE5jaXKZ"
   @id4 "bo5nqykmXdYz3QGCHur3f"
+  @slot_id1 "slot1"
+  @slot_id2 "slot2"
+  @slot_id3 "slot3"
+  @slot_id4 "slot4"
 
   test "empty auction" do
     req = %{
       id: @id1,
       bids: [],
-      slot_count: 1
+      slots: [%{ id: @slot_id1 }],
     }
     assert Map.drop(VCG.do_auction(req), [:id]) == %{
       req_id: @id1,
@@ -28,7 +31,7 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.5}],
-      slot_count: 0
+      slots: [],
     }
     assert Map.drop(VCG.do_auction(req), [:id]) == %{
       req_id: @id1,
@@ -36,32 +39,32 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
     }
   end
 
-  test "no slot_weights reduced to GSP" do
+  test "no slot ctrs" do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
-      slot_count: 2
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }],
     }
     results = VCG.do_auction(req)
     assert results.req_id == @id1
     assert Enum.count(results.winning_bids) == 2
-    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
-      bid: %{id: @id2, ecpm: 0.7},
-      cost: 0.65
-    }
-    assert Map.drop(Enum.at(results.winning_bids, 1), [:track_id]) == %{
-      bid: %{id: @id4, ecpm: 0.65},
-      cost: 0.3
-    }
-    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
-    assert Enum.at(results.winning_bids, 1).track_id |> String.length == 21
+
+    w = Enum.at(results.winning_bids, 0)
+    assert w.bid == %{id: @id2, ecpm: 0.7}
+    assert_in_delta(w.cost, 0.4, @tolerance)
+    assert w.track_id |> String.length == 21
+
+    w = Enum.at(results.winning_bids, 1)
+    assert w.bid == %{id: @id4, ecpm: 0.65}
+    assert_in_delta(w.cost, 0.35, @tolerance)
+    assert w.track_id |> String.length == 21
 end
 
   test "slot_count=1 reduced to GSP" do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
-      slot_count: 1
+      slots: [%{ id: @slot_id1 }],
     }
     results = VCG.do_auction(req)
     assert results.req_id == @id1
@@ -77,8 +80,7 @@ end
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 1.0}, %{id: @id3, ecpm: 0.4}, %{id: @id4, ecpm: 0.8}],
-      slot_count: 2,
-      slot_weights: [1.0, 0.5],
+      slots: [%{ id: @slot_id1, ctr: 1.0 }, %{ id: @slot_id2, ctr: 0.5 }],
     }
     results = VCG.do_auction(req)
     assert results.req_id == @id1
@@ -99,8 +101,7 @@ end
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 1.0}, %{id: @id3, ecpm: 0.4}, %{id: @id4, ecpm: 0.8}],
-      slot_count: 3,
-      slot_weights: [1.0, 0.5, 0.2],
+      slots: [%{ id: @slot_id1, ctr: 1.0 }, %{ id: @slot_id2, ctr: 0.5 }, %{ id: @slot_id3, ctr: 0.2 }],
     }
     results = VCG.do_auction(req)
     assert results.req_id == @id1

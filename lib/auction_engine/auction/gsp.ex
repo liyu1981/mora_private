@@ -16,7 +16,7 @@ defmodule Mora.AuctionEngine.Auction.GSP do
     }
   end
 
-  defp do_second_price_auction(%{slot_count: 0} = req) do
+  defp do_second_price_auction(%{slots: []} = req) do
     %{
       id: Nanoid.generate(),
       req_id: req.id,
@@ -25,6 +25,7 @@ defmodule Mora.AuctionEngine.Auction.GSP do
   end
 
   defp do_second_price_auction(req) do
+    slot_count = Enum.count(req.slots)
     sorted_bids = req
       |> Map.get(:bids)
       |> Enum.sort_by(&Map.get(&1, :ecpm))
@@ -35,7 +36,7 @@ defmodule Mora.AuctionEngine.Auction.GSP do
         |> Enum.drop(1)
       ) ++ [@last_bid_price]
     winners = Enum.zip(sorted_bids, second_bid_prices)
-      |> Enum.take(req.slot_count)
+      |> Enum.take(slot_count)
     %{
       id: Nanoid.generate(),
       req_id: req.id,
