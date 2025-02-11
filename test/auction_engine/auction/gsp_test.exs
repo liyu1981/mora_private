@@ -41,7 +41,7 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     }
   end
 
-  test "normal auction" do
+  test "normal auction without ctr" do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
@@ -57,7 +57,7 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
     assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
   end
 
-  test "full auction" do
+  test "full auction without ctr" do
     req = %{
       id: @id1,
       bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
@@ -81,6 +81,85 @@ defmodule Mora.AuctionEngine.Auction.GSPTest do
       cost: 0
     }
     assert Enum.at(results.winning_bids, 2).track_id |> String.length == 21
+  end
+
+  test "overflow auction without ctr" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }],
+    }
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 1
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0
+    }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
+  end
+
+  test "normal auction with ctr" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
+      slots: [%{ id: @slot_id1, ctr: 0.5 }],
+    }
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 1
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0.65
+    }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
+  end
+
+  test "full auction with ctr" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.65}, %{id: @id4, ecpm: 0.3}],
+      slots: [%{ id: @slot_id1, ctr: 0.75 }, %{ id: @slot_id2, ctr: 0.5 }, %{ id: @slot_id3, ctr: 0.25 }],
+    }
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 3
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0.65
+    }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
+    assert Map.drop(Enum.at(results.winning_bids, 1), [:track_id]) == %{
+      bid: %{id: @id3, ecpm: 0.65},
+      cost: 0.3
+    }
+    assert Enum.at(results.winning_bids, 1).track_id |> String.length == 21
+    assert Map.drop(Enum.at(results.winning_bids, 2), [:track_id]) == %{
+      bid: %{id: @id4, ecpm: 0.3},
+      cost: 0
+    }
+    assert Enum.at(results.winning_bids, 2).track_id |> String.length == 21
+  end
+
+  test "overflow auction with ctr" do
+    req = %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }, %{ id: @slot_id3 }],
+    }
+    results = GSP.do_auction(req)
+    assert results.req_id == @id1
+    assert Enum.count(results.winning_bids) == 2
+    assert Map.drop(Enum.at(results.winning_bids, 0), [:track_id]) == %{
+      bid: %{id: @id2, ecpm: 0.7},
+      cost: 0.3
+    }
+    assert Enum.at(results.winning_bids, 0).track_id |> String.length == 21
+    assert Map.drop(Enum.at(results.winning_bids, 1), [:track_id]) == %{
+      bid: %{id: @id3, ecpm: 0.3},
+      cost: 0
+    }
+    assert Enum.at(results.winning_bids, 1).track_id |> String.length == 21
   end
 
 end
