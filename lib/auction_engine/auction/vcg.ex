@@ -2,7 +2,9 @@ defmodule Mora.AuctionEngine.Auction.VCG do
   alias Mora.AuctionEngine.Types, as: T
   alias Mora.AuctionEngine.Auction.GSP, as: GSP
 
+  @placeholder_id "0"
   @default_ctr 1.0
+  @decimal_precision 3
 
   @spec do_auction(T.auction_request()) :: T.auction_results()
   def do_auction(req) do
@@ -31,43 +33,55 @@ defmodule Mora.AuctionEngine.Auction.VCG do
   end
 
   defp do_vcg_auction(req) do
-    slot_count = Enum.count(req.slots)
-    slot_weights = req
-      |> Map.get(:slots)
-      |> Enum.map(&Map.get(&1, :ctr, @default_ctr))
-    sorted_bids = req
-      |> Map.get(:bids)
-      |> Enum.sort_by(&Map.get(&1, :ecpm))
-      |> Enum.reverse()
-    winners = Enum.take(sorted_bids, slot_count)
-    total_welfare = calc_total_welfare(winners, slot_weights)
+    formalized_req = formalize_req(req)
+    len_slots = length(formalized_req.slots)
+    len_bids = length(formalized_req.bids)
+    slot_ctrs = formalized_req.slots |> Enum.take(len_bids) |> Enum.map(&Map.get(&1, :ctr, @default_ctr))
+    sorted_bids = formalized_req.bids |> Enum.sort_by(&Map.get(&1, :ecpm)) |> Enum.reverse()
+    winners = Enum.take(sorted_bids, len_slots)
+    final_winners = winners |> Enum.take(length(req.slots))
     %{
       id: Nanoid.generate(),
       req_id: req.id,
-      winning_bids: winners |> Enum.map(fn bid ->
-        %{
-          bid: bid,
-          track_id: Nanoid.generate(),
-          cost: calc_vcg_cost(bid, sorted_bids, slot_count, slot_weights, total_welfare),
-        }
-      end)
+      winning_bids:
+        final_winners
+        |> Enum.with_index()
+        |> Enum.map(fn {bid, index} ->
+          cost = calc_vcg_cost(index, bid, sorted_bids, slot_ctrs)
+          %{
+            bid: bid,
+            track_id: Nanoid.generate(),
+            cost: cost,
+          }
+        end)
+        |> Enum.reject(fn %{ bid: %{ id: id } } -> id == @placeholder_id end)
     }
   end
 
-  defp calc_vcg_cost(bid, sorted_bids, slot_count, slot_weights, total_welfare) do
-    without_winner_sorted_bids = sorted_bids |> Enum.reject(fn b -> b.id == bid.id end)
-    alternative_winners = without_winner_sorted_bids |> Enum.take(slot_count)
-    alternative_total_welfare = calc_total_welfare(alternative_winners, slot_weights)
-    # IO.inspect([total_welfare, alternative_total_welfare])
-    total_welfare - alternative_total_welfare
+  def formalize_req(%{ slots: slots, bids: bids } = req) when length(slots) >= length(bids) do
+    req
+    |> Map.put(:bids, bids ++ List.duplicate(%{ id: @placeholder_id, ecpm: 0}, length(slots) - length(bids)))
   end
 
-  def calc_total_welfare([], _slot_weights) do
-    0
+  def formalize_req(%{ slots: slots, bids: bids } = req) when length(slots) < length(bids) do
+    req
   end
 
-  def calc_total_welfare([ %{ecpm: ecpm} | rest_bids ], [ w | rest_weights ]) do
-    ecpm * w + calc_total_welfare(rest_bids, rest_weights)
+  defp remove_at_index(list, index) do
+    {left, right} = Enum.split(list, index)
+    left ++ tl(right)
+  end
+
+  def calc_vcg_cost(index, bid, sorted_bids, slot_ctrs) do
+    value1 = (
+      Enum.zip(slot_ctrs, sorted_bids)
+      |> Enum.map(fn {ctr, b} -> ctr * b.ecpm end)
+      |> Enum.sum()
+    ) - (Enum.at(slot_ctrs, index) * bid.ecpm)
+    value2 = Enum.zip(slot_ctrs, remove_at_index(sorted_bids, index))
+      |> Enum.map(fn {ctr, b} -> ctr * b.ecpm end)
+      |> Enum.sum()
+    Float.round((value2 - value1) / bid.ecpm, @decimal_precision)
   end
 
 end

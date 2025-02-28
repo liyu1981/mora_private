@@ -13,7 +13,6 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
   @slot_id1 "slot1"
   @slot_id2 "slot2"
   @slot_id3 "slot3"
-  @slot_id4 "slot4"
 
   test "empty auction" do
     req = %{
@@ -51,12 +50,12 @@ defmodule Mora.AuctionEngine.Auction.VCGTest do
 
     w = Enum.at(results.winning_bids, 0)
     assert w.bid == %{id: @id2, ecpm: 0.7}
-    assert_in_delta(w.cost, 0.4, @tolerance)
+    assert_in_delta(w.cost, 0.429, @tolerance)
     assert w.track_id |> String.length == 21
 
     w = Enum.at(results.winning_bids, 1)
     assert w.bid == %{id: @id4, ecpm: 0.65}
-    assert_in_delta(w.cost, 0.35, @tolerance)
+    assert_in_delta(w.cost, 0.462, @tolerance)
     assert w.track_id |> String.length == 21
 end
 
@@ -88,12 +87,12 @@ end
 
     w = Enum.at(results.winning_bids, 0)
     assert w.bid == %{id: @id2, ecpm: 1.0}
-    assert_in_delta(w.cost, 0.4, @tolerance)
+    assert_in_delta(w.cost, 0.6, @tolerance)
     assert w.track_id |> String.length == 21
 
     w = Enum.at(results.winning_bids, 1)
     assert w.bid == %{id: @id4, ecpm: 0.8}
-    assert_in_delta(w.cost, 0.2, @tolerance)
+    assert_in_delta(w.cost, 0.25, @tolerance)
     assert w.track_id |> String.length == 21
   end
 
@@ -108,18 +107,54 @@ end
     assert Enum.count(results.winning_bids) == 3
 
     w = Enum.at(results.winning_bids, 0)
-    assert_in_delta(w.cost, 0.48, @tolerance)
+    assert_in_delta(w.cost, 0.52, @tolerance)
 
     w = Enum.at(results.winning_bids, 1)
-    assert_in_delta(w.cost, 0.28, @tolerance)
+    assert_in_delta(w.cost, 0.15, @tolerance)
 
     w = Enum.at(results.winning_bids, 2)
-    assert_in_delta(w.cost, 0.08, @tolerance)
+    assert_in_delta(w.cost, 0.0, @tolerance)
   end
 
-  test "calc_total_welfare" do
-    assert VCG.calc_total_welfare([], [1.0, 0.5]) == 0
-    assert VCG.calc_total_welfare([%{ecpm: 1.0}, %{ecpm: 0.5}], [1.0, 0.5]) == 1.25
-    assert VCG.calc_total_welfare([%{ecpm: 1.0}, %{ecpm: 0.5}], [1.0, 0.5, 0.3]) == 1.25
+  test "calc_vcg_cost" do
+    assert_in_delta(VCG.calc_vcg_cost(
+      0,
+      %{id: @id2, ecpm: 1.0},
+      [%{id: @id2, ecpm: 1.0}, %{id: @id3, ecpm: 0.8}, %{id: @id4, ecpm: 0.4}],
+      [1.0, 0.5, 0.2]
+    ), 0.52, @tolerance)
+    assert_in_delta(VCG.calc_vcg_cost(
+      1,
+      %{id: @id3, ecpm: 0.8},
+      [%{id: @id2, ecpm: 1.0}, %{id: @id3, ecpm: 0.8}, %{id: @id4, ecpm: 0.4}],
+      [1.0, 0.5, 0.2]
+    ), 0.15, @tolerance)
+    assert_in_delta(VCG.calc_vcg_cost(
+      2,
+      %{id: @id4, ecpm: 0.4},
+      [%{id: @id2, ecpm: 1.0}, %{id: @id3, ecpm: 0.8}, %{id: @id4, ecpm: 0.4}],
+      [1.0, 0.5, 0.2]
+    ), 0.0, @tolerance)
+  end
+
+  test "formalize_req" do
+    assert VCG.formalize_req(%{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }],
+    }) == %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: @id4, ecpm: 0.65}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }],
+    }
+    assert VCG.formalize_req(%{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }, %{ id: @slot_id3 }],
+    }) == %{
+      id: @id1,
+      bids: [%{id: @id2, ecpm: 0.7}, %{id: @id3, ecpm: 0.3}, %{id: "0", ecpm: 0}],
+      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }, %{ id: @slot_id3 }],
+    }
   end
 end

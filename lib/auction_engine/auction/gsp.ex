@@ -25,36 +25,19 @@ defmodule Mora.AuctionEngine.Auction.GSP do
   end
 
   defp do_second_price_auction(req) do
-    slot_count = Enum.count(req.slots)
-    len_slots = length(req.slots)
-    len_bids = length(req.bids)
-    slot_ctrs = if len_slots <= len_bids do
-      Enum.map(req.slots, &Map.get(&1, :ctr, 1.0)) ++ List.duplicate(0, len_bids - len_slots)
-    else
-      req.slots |> Enum.take(len_bids) |> Enum.map(&Map.get(&1, :ctr, 1.0))
-    end
-    sorted_bids = Enum.zip(slot_ctrs, Map.get(req, :bids))
-      |> Enum.map(fn {ctr, %{ecpm: ecpm}} -> ctr * ecpm end)
-      |> Enum.with_index()
-      |> Enum.sort_by(&elem(&1, 0))
-      |> Enum.reverse()
-    bids_map = Map.get(req, :bids)
-      |> Enum.with_index()
-      |> Enum.reduce(%{}, fn {bid, index}, acc -> Map.put(acc, index, bid) end)
+    sorted_bids = req.bids |> Enum.sort_by(&Map.get(&1, :ecpm)) |> Enum.reverse()
     second_bid_costs = (
       sorted_bids
-        |> Enum.map(fn {_, index} -> Map.get(bids_map, index) end)
         |> Enum.map(&Map.get(&1, :ecpm))
         |> Enum.drop(1)
-      ) ++ [@last_bid_cost]
-    winners = Enum.zip(sorted_bids, second_bid_costs)
-      |> Enum.take(slot_count)
+    ) ++ [@last_bid_cost]
+    winners = Enum.zip(sorted_bids, second_bid_costs) |> Enum.take(length(req.slots))
     %{
       id: Nanoid.generate(),
       req_id: req.id,
-      winning_bids: winners |> Enum.map(fn {{_, index}, cost} ->
+      winning_bids: winners |> Enum.map(fn {bid, cost} ->
         %{
-          bid: Map.get(bids_map, index),
+          bid: bid,
           track_id: Nanoid.generate(),
           cost: cost,
         }
