@@ -8,12 +8,13 @@ defmodule Mora.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      MoraWeb.Telemetry,
+      Mora.Redix,
       Mora.Repo,
       {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Mora.PubSub},
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},
+      MoraWeb.Telemetry,
       # Start a worker by calling: Mora.Worker.start_link(arg)
       # {Mora.Worker, arg},
       # Start to serve requests, typically the last entry

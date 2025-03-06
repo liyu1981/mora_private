@@ -12,4 +12,25 @@ services:
     ports:
       - 54320:5432
     volumes:
-      - ./var/pgdata:/opt/pgsql/data
+      - postgres-data:/opt/pgsql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 2s
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+volumes:
+  postgres-data:
+  redis-data:

@@ -1,5 +1,11 @@
 import Config
 
+# configure redis
+config :mora, Mora.Redix,
+  host: "localhost",
+  port: 6379,
+  database: 1
+
 # Configure your database
 #
 # The MIX_TEST_PARTITION environment variable can be used
