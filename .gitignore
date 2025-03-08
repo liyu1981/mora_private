@@ -1,4 +1,7 @@
 var
+openapi.json
+openapi.yaml
+openapi.yml
 
 # The directory Mix will write compiled artifacts to.
 /_build/

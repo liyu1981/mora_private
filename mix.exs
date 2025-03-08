@@ -47,12 +47,12 @@ defmodule Mora.MixProject do
       {:esbuild, "~> 0.8", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.2", runtime: Mix.env() == :dev},
       {:heroicons,
-        github: "tailwindlabs/heroicons",
-        tag: "v2.1.1",
-        sparse: "optimized",
-        app: false,
-        compile: false,
-        depth: 1},
+       github: "tailwindlabs/heroicons",
+       tag: "v2.1.1",
+       sparse: "optimized",
+       app: false,
+       compile: false,
+       depth: 1},
       {:swoosh, "~> 1.5"},
       {:finch, "~> 0.13"},
       {:telemetry_metrics, "~> 1.0"},
@@ -64,6 +64,7 @@ defmodule Mora.MixProject do
       {:nanoid, "~> 2.1.0"},
       {:excoveralls, "~> 0.18.3", only: :test},
       {:redix, "~> 1.5.2"},
+      {:open_api_spex, "~> 3.21"}
       # {:dep_from_hexpm, "~> 0.3.0"},
       # {:dep_from_git, git: "https://github.com/elixir-lang/my_dep.git", tag: "0.1.0"}
     ]
