@@ -4,6 +4,12 @@ defmodule Mora.AuctionEngine.Types do
     required(:ecpm) => float(),
   }
 
+  @type bid_context :: %{
+    optional(:ctr) => float(),
+    optional(:cvr) => float(),
+    optional(:adjustment) => float(),
+  }
+
   @type slot :: %{
     required(:id) => String.t(),
     optional(:ctr) => float(),

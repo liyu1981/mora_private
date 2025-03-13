@@ -4,17 +4,16 @@ defmodule Mora.RedixTest do
 
   alias Mora.Redix
 
+  setup do
+    Redix.command(["FLUSHDB"])
+    :ok
+  end
+
   test "ping" do
     assert Redix.command(["PING"]) == {:ok, "PONG"}
   end
 
   test "set/get" do
-    Redix.del("key1")
-    Redix.del("key2")
-    Redix.del("key3")
-    Redix.del("key4")
-    Redix.del("key5")
-
     assert Redix.command(["SET", "key1", "value1"]) == {:ok, "OK"}
     assert Redix.command(["GET", "key1"]) == {:ok, "value1"}
 
