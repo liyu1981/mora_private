@@ -12,6 +12,10 @@ defmodule Mora.Application do
       Mora.Repo,
       {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Mora.PubSub},
+
+      # Start the AuctionEngine server
+      {Mora.AuctionEngine.Server, [name: Mora.AuctionEngine.Server]},
+
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},
       MoraWeb.Telemetry,
