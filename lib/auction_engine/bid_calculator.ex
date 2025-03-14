@@ -3,7 +3,7 @@ defmodule Mora.AuctionEngine.BidCalculator do
   alias Mora.AuctionEngine.Types, as: T
 
   @spec genfn_bid_adjustment(float()) :: T.bid_adjustment_fn()
-  def genfn_bid_adjustment(adjustment) when adjustment >= 0 do
+  def genfn_bid_adjustment(adjustment) when adjustment > 0 do
     fn x -> x * adjustment end
   end
 
