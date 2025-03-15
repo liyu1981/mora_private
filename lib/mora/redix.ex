@@ -2,42 +2,7 @@ defmodule Mora.Redix do
   use GenServer
   require Logger
 
-  def start_link(_args) do
-    GenServer.start_link(__MODULE__, nil, name: __MODULE__)
-  end
-
-  def init(_) do
-    host = Application.get_env(:mora, __MODULE__)[:host]
-    port = Application.get_env(:mora, __MODULE__)[:port]
-    database = Application.get_env(:mora, __MODULE__)[:database]
-    pool_size = Application.get_env(:mora, __MODULE__)[:pool_size]
-    max_overflow = Application.get_env(:mora, __MODULE__)[:max_overflow]
-
-    poolboy_config = [
-      {:name, {:local, :redix_pool}},
-      {:worker_module, Redix},
-      {:size, pool_size},
-      {:max_overflow, max_overflow}
-    ]
-
-    children = [
-      :poolboy.child_spec(:redix_pool, poolboy_config,
-        host: host,
-        port: port,
-        database: database
-      )
-    ]
-
-    opts = [strategy: :one_for_one, name: Redix.Supervisor]
-
-    Logger.info(
-      "Starting Redix pool with #{pool_size}/#{max_overflow} connections to #{host}:#{port} database #{database}"
-    )
-
-    Supervisor.start_link(children, opts)
-
-    {:ok, %{}}
-  end
+  # Client API
 
   def command(command_list) do
     :poolboy.transaction(:redix_pool, fn pid ->
@@ -92,5 +57,44 @@ defmodule Mora.Redix do
       {:ok, "true"} -> {:ok, true}
       {:ok, "false"} -> {:ok, false}
     end
+  end
+
+  # Implementation
+
+  def start_link(_args) do
+    GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+  end
+
+  def init(_) do
+    host = Application.get_env(:mora, __MODULE__)[:host]
+    port = Application.get_env(:mora, __MODULE__)[:port]
+    database = Application.get_env(:mora, __MODULE__)[:database]
+    pool_size = Application.get_env(:mora, __MODULE__)[:pool_size]
+    max_overflow = Application.get_env(:mora, __MODULE__)[:max_overflow]
+
+    poolboy_config = [
+      {:name, {:local, :redix_pool}},
+      {:worker_module, Redix},
+      {:size, pool_size},
+      {:max_overflow, max_overflow}
+    ]
+
+    children = [
+      :poolboy.child_spec(:redix_pool, poolboy_config,
+        host: host,
+        port: port,
+        database: database
+      )
+    ]
+
+    opts = [strategy: :one_for_one, name: Redix.Supervisor]
+
+    Logger.info(
+      "Starting Redix pool with #{pool_size}/#{max_overflow} connections to #{host}:#{port} database #{database}"
+    )
+
+    Supervisor.start_link(children, opts)
+
+    {:ok, %{}}
   end
 end
