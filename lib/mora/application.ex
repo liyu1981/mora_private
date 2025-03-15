@@ -14,7 +14,7 @@ defmodule Mora.Application do
       {Phoenix.PubSub, name: Mora.PubSub},
 
       # Start the AuctionEngine server
-      {Mora.AuctionEngine.AuctionServer, [name: Mora.AuctionEngine.AuctionServer]},
+      {Mora.AuctionEngine.Server, [name: Mora.AuctionEngine.Server]},
 
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},

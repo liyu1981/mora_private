@@ -43,53 +43,64 @@ defmodule Mora.AuctionEngine.ContextTest do
       id: @id1,
       bid_value: %{type: :cpc, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpc, bid)
-    assert(resfn.(0.05) == 0.05/0.0005)
+    assert(resfn.(0.05) == 0.05 / 0.0005)
 
     bid = %{
       id: @id1,
       bid_value: %{type: :cpa, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpa, bid)
-    assert(resfn.(0.05) == 0.05/0.0005/0.0001)
+    assert(resfn.(0.05) == 0.05 / 0.0005 / 0.0001)
 
     {:ok, "OK"} = Context.set_bid_context(%{id: @id1, ctx: %{ctr: 0.01, cvr: 0.05}})
+
     bid = %{
       id: @id1,
       bid_value: %{type: :cpc, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpc, bid)
-    assert(resfn.(0.05) == 0.05/0.01)
+    assert(resfn.(0.05) == 0.05 / 0.01)
+
     bid = %{
       id: @id1,
       bid_value: %{type: :cpa, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpa, bid)
-    assert(resfn.(0.05) == 0.05/0.01/0.05)
+    assert(resfn.(0.05) == 0.05 / 0.01 / 0.05)
 
     {:ok, "OK"} = Context.set_bid_context(%{id: @id1, ctx: %{ctr: 0.0005}})
+
     bid = %{
       id: @id1,
       bid_value: %{type: :cpc, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpc, bid)
-    assert(resfn.(0.05) == 0.05/0.0005)
+    assert(resfn.(0.05) == 0.05 / 0.0005)
 
     {:ok, "OK"} = Context.set_bid_context(%{id: @id1, ctx: %{cvr: 0.000001}})
+
     bid = %{
       id: @id1,
       bid_value: %{type: :cpa, value: 0.05}
     }
+
     resfn = Context.genfn_bid(:cpa, bid)
-    assert(resfn.(0.05) == 0.05/0.0005/0.000001)
+    assert(resfn.(0.05) == 0.05 / 0.0005 / 0.000001)
 
     {:ok, "OK"} = Context.set_bid_context(%{id: @id1, ctx: %{adjustment: 1.1}})
+
     bid = %{
       id: @id1,
       bid_value: %{type: :cpm, value: 0.05}
     }
-    resfn = Context.genfn_bid(:adjustment, bid)
-    assert(resfn.(0.05) == 0.05*1.1)
 
+    resfn = Context.genfn_bid(:adjustment, bid)
+    assert(resfn.(0.05) == 0.05 * 1.1)
   end
 end

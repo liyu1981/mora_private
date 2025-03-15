@@ -1,7 +1,7 @@
-defmodule Mora.AuctionEngine.ServerTest do
+defmodule Mora.AuctionEngine.AuctionServerTest do
   use ExUnit.Case
 
-  alias Mora.AuctionEngine.AuctionServer, as: Server
+  alias Mora.AuctionEngine.AuctionServer
   alias Mora.AuctionEngine.Context
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
@@ -16,20 +16,22 @@ defmodule Mora.AuctionEngine.ServerTest do
 
   setup do
     Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
-    :ok
+    {:ok, pid} = AuctionServer.start_link([])
+    {:ok, auction_server: pid}
   end
 
-  test "ping" do
-    assert Server.ping() == :pong
+  test "ping", %{auction_server: as} do
+    assert AuctionServer.ping(as) == :pong
   end
 
-  test "auction" do
+  test "auction", %{auction_server: as} do
     req = %{
       id: @id1,
       bids: [%{id: @id2, cpm: 0.7}, %{id: @id3, cpc: 0.03}, %{id: @id4, cpa: 0.00065}],
-      slots: [%{ id: @slot_id1 }, %{ id: @slot_id2 }, %{ id: @slot_id3 }],
+      slots: [%{id: @slot_id1}, %{id: @slot_id2}, %{id: @slot_id3}]
     }
-    results = Server.do_auction(:gsp, req)
+
+    results = AuctionServer.do_auction(as, :gsp, req)
     assert results.req_id == @id1
     assert Enum.count(results.winning_bids) == 3
 
@@ -48,9 +50,10 @@ defmodule Mora.AuctionEngine.ServerTest do
     req = %{
       id: @id1,
       bids: [%{id: @id2, cpm: 1.0}, %{id: @id3, cpc: 0.04}, %{id: @id4, cpa: 0.0008}],
-      slots: [%{ id: @slot_id1, ctr: 1.0 }, %{ id: @slot_id2, ctr: 0.5 }],
+      slots: [%{id: @slot_id1, ctr: 1.0}, %{id: @slot_id2, ctr: 0.5}]
     }
-    results = Server.do_auction(:vcg, req)
+
+    results = AuctionServer.do_auction(as, :vcg, req)
     assert results.req_id == @id1
     assert Enum.count(results.winning_bids) == 2
 

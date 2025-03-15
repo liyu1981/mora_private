@@ -36,10 +36,14 @@ defmodule Mora.AuctionEngine.Auction.VCG do
     formalized_req = formalize_req(req)
     len_slots = length(formalized_req.slots)
     len_bids = length(formalized_req.bids)
-    slot_ctrs = formalized_req.slots |> Enum.take(len_bids) |> Enum.map(&Map.get(&1, :ctr, @default_ctr))
+
+    slot_ctrs =
+      formalized_req.slots |> Enum.take(len_bids) |> Enum.map(&Map.get(&1, :ctr, @default_ctr))
+
     sorted_bids = formalized_req.bids |> Enum.sort_by(&Map.get(&1, :ecpm)) |> Enum.reverse()
     winners = Enum.take(sorted_bids, len_slots)
     final_winners = winners |> Enum.take(length(req.slots))
+
     %{
       id: Nanoid.generate(),
       req_id: req.id,
@@ -48,22 +52,26 @@ defmodule Mora.AuctionEngine.Auction.VCG do
         |> Enum.with_index()
         |> Enum.map(fn {bid, index} ->
           cost = calc_vcg_cost(index, bid, sorted_bids, slot_ctrs)
+
           %{
             bid: bid,
             track_id: Nanoid.generate(),
-            cost: cost,
+            cost: cost
           }
         end)
-        |> Enum.reject(fn %{ bid: %{ id: id } } -> id == @placeholder_id end)
+        |> Enum.reject(fn %{bid: %{id: id}} -> id == @placeholder_id end)
     }
   end
 
-  def formalize_req(%{ slots: slots, bids: bids } = req) when length(slots) >= length(bids) do
+  def formalize_req(%{slots: slots, bids: bids} = req) when length(slots) >= length(bids) do
     req
-    |> Map.put(:bids, bids ++ List.duplicate(%{ id: @placeholder_id, ecpm: 0}, length(slots) - length(bids)))
+    |> Map.put(
+      :bids,
+      bids ++ List.duplicate(%{id: @placeholder_id, ecpm: 0}, length(slots) - length(bids))
+    )
   end
 
-  def formalize_req(%{ slots: slots, bids: bids } = req) when length(slots) < length(bids) do
+  def formalize_req(%{slots: slots, bids: bids} = req) when length(slots) < length(bids) do
     req
   end
 
@@ -73,15 +81,16 @@ defmodule Mora.AuctionEngine.Auction.VCG do
   end
 
   def calc_vcg_cost(index, bid, sorted_bids, slot_ctrs) do
-    value1 = (
-      Enum.zip(slot_ctrs, sorted_bids)
+    value1 =
+      (Enum.zip(slot_ctrs, sorted_bids)
+       |> Enum.map(fn {ctr, b} -> ctr * b.ecpm end)
+       |> Enum.sum()) - Enum.at(slot_ctrs, index) * bid.ecpm
+
+    value2 =
+      Enum.zip(slot_ctrs, remove_at_index(sorted_bids, index))
       |> Enum.map(fn {ctr, b} -> ctr * b.ecpm end)
       |> Enum.sum()
-    ) - (Enum.at(slot_ctrs, index) * bid.ecpm)
-    value2 = Enum.zip(slot_ctrs, remove_at_index(sorted_bids, index))
-      |> Enum.map(fn {ctr, b} -> ctr * b.ecpm end)
-      |> Enum.sum()
+
     Float.round((value2 - value1) / bid.ecpm, @decimal_precision)
   end
-
 end
