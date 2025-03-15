@@ -9,7 +9,9 @@ config :mora, Mora.AuctionEngine.Server,
 config :mora, Mora.Redix,
   host: "localhost",
   port: 6379,
-  database: 1
+  database: 2,
+  pool_size: 2,
+  max_overflow: 1
 
 # Configure your database
 #

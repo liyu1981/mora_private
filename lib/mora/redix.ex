@@ -1,44 +1,48 @@
 defmodule Mora.Redix do
-  @pool_size 5
-
+  use GenServer
   require Logger
 
-  def child_spec(_args) do
+  def start_link(_args) do
+    GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+  end
+
+  def init(_) do
     host = Application.get_env(:mora, __MODULE__)[:host]
     port = Application.get_env(:mora, __MODULE__)[:port]
     database = Application.get_env(:mora, __MODULE__)[:database]
+    pool_size = Application.get_env(:mora, __MODULE__)[:pool_size]
+    max_overflow = Application.get_env(:mora, __MODULE__)[:max_overflow]
+
+    poolboy_config = [
+      {:name, {:local, :redix_pool}},
+      {:worker_module, Redix},
+      {:size, pool_size},
+      {:max_overflow, max_overflow}
+    ]
+
+    children = [
+      :poolboy.child_spec(:redix_pool, poolboy_config,
+        host: host,
+        port: port,
+        database: database
+      )
+    ]
+
+    opts = [strategy: :one_for_one, name: Redix.Supervisor]
 
     Logger.info(
-      "Starting Redix pool with #{@pool_size} connections to #{host}:#{port} database #{database}"
+      "Starting Redix pool with #{pool_size}/#{max_overflow} connections to #{host}:#{port} database #{database}"
     )
 
-    children =
-      for index <- 0..(@pool_size - 1) do
-        Supervisor.child_spec(
-          {Redix,
-           [
-             name: :"redix_#{index}",
-             host: host,
-             port: port,
-             database: database
-           ]},
-          id: {Redix, index}
-        )
-      end
+    Supervisor.start_link(children, opts)
 
-    %{
-      id: RedixSupervisor,
-      type: :supervisor,
-      start: {Supervisor, :start_link, [children, [strategy: :one_for_one]]}
-    }
+    {:ok, %{}}
   end
 
-  def command(command) do
-    Redix.command(:"redix_#{random_index()}", command)
-  end
-
-  defp random_index do
-    Enum.random(0..(@pool_size - 1))
+  def command(command_list) do
+    :poolboy.transaction(:redix_pool, fn pid ->
+      Redix.command(pid, command_list)
+    end)
   end
 
   def del(key) do
