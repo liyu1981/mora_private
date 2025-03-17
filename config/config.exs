@@ -61,10 +61,38 @@ config :logger, :console,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
-# Import environment specific config. This must remain at the bottom
-# of this file so it overrides the configuration defined above.
-import_config "#{config_env()}.exs"
-
 config :nanoid,
   size: 21,
   alphabet: "_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+# Configure your database
+config :mora, Mora.Repo,
+  username: "postgres",
+  password: "postgres",
+  hostname: "localhost",
+  database: "mora",
+  port: 54320,
+  stacktrace: true,
+  show_sensitive_data_on_connection_error: true,
+  pool_size: 10
+
+# configure redis
+config :mora, Mora.Redix,
+  host: "localhost",
+  port: 6379,
+  database: 1,
+  pool_size: 5,
+  max_overflow: 2
+
+# configure the auction engine server pool
+config :mora, Mora.AuctionEngine.Server,
+  pool_size: 5,
+  max_overflow: 2
+
+# Kafka
+config :mora, Mora.Pulse,
+  kafka_hosts: [{"localhost", 9092}]
+
+# Import environment specific config. This must remain at the bottom
+# of this file so it overrides the configuration defined above.
+import_config "#{config_env()}.exs"

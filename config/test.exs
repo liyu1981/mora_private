@@ -1,15 +1,15 @@
 import Config
 
-# configure the auction engine server pool
-config :mora, Mora.AuctionEngine.Server,
-  pool_size: 2,
-  max_overflow: 1
-
 # configure redis
 config :mora, Mora.Redix,
   host: "localhost",
   port: 6379,
   database: 2,
+  pool_size: 2,
+  max_overflow: 1
+
+# configure the auction engine server pool
+config :mora, Mora.AuctionEngine.Server,
   pool_size: 2,
   max_overflow: 1
 
