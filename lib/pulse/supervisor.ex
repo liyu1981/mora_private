@@ -7,8 +7,7 @@ defmodule Mora.Pulse.Supervisor do
 
   def init(_init_arg) do
     children = [
-      {Mora.Pulse.CtrBroadway, []},
-      {Mora.Pulse.Ctr, []},
+      {Mora.Pulse.CxrSup, []}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)

@@ -17,19 +17,24 @@ defmodule Mora.Pulse.CtrTest do
 
   @tag :slow
   test "Cxr Normal" do
-    {:ok, pid} = CxrSup.start_link([])
-    cxr_process = CxrSup.which_cxr_process(pid)
-    %{kafka_topic: test_topic} = Cxr.get_config(cxr_process)
+    {:ok, _} = CxrSup.start_link([])
+    cxr_process = CxrSup.which_cxr_process()
+    %{kafka_topic: test_topic, cachex_name: cachex_name} = Cxr.get_config(cxr_process)
+
+    assert Cachex.size(cachex_name) == {:ok, 0}
 
     :ok = KafkaHelper.ensure_kafka_topic(test_topic)
+
+    id = "CgImZdncxoVV_oyt8HjDq"
+
+    assert Cxr.get_ctr(cxr_process, id) == {:not_found, 0.0}
+    assert Cxr.get_cvr(cxr_process, id) == {:not_found, 0.0}
 
     client_id = :test_client
     hosts = Application.get_env(:mora, Mora.Pulse)[:kafka_hosts]
 
     :ok = :brod.start_client(hosts, client_id, _client_config = [])
     :ok = :brod.start_producer(client_id, test_topic, _producer_config = [])
-
-    id = "CgImZdncxoVV_oyt8HjDq"
 
     Enum.each(1..999, fn i ->
       partition = rem(i, 2)
@@ -77,9 +82,9 @@ defmodule Mora.Pulse.CtrTest do
     end)
 
     assert UtilHelper.eventually(fn ->
-             data = Cxr.get_data(cxr_process)
+             data = Cxr.get_data(cxr_process, id)
              # IO.inspect(data, label: "Cxr data")
-             data == %{id => %{action: 333, click: 333, impression: 333}}
+             data == %{action: 333, click: 333, impression: 333}
            end)
 
     assert Cxr.get_ctr(cxr_process, id) == {:ok, 1.0}

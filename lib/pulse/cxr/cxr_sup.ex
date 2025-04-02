@@ -21,6 +21,10 @@ defmodule Mora.Pulse.CxrSup do
     pid
   end
 
+  def which_cxr_process() do
+    which_cxr_process(__MODULE__)
+  end
+
   def start_link(opts) do
     Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
   end
@@ -51,8 +55,8 @@ defmodule Mora.Pulse.CxrSup do
 
     children = [
       {Cachex, [cachex_name]},
-      {Mora.Pulse.Cxr, cxr_opts},
-      {Mora.Pulse.CxrBroadway, browdway_opts}
+      {Mora.Pulse.CxrBroadway, browdway_opts},
+      {Mora.Pulse.Cxr, cxr_opts}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
