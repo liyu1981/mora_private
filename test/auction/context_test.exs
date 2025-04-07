@@ -1,7 +1,7 @@
-defmodule Mora.AuctionEngine.ContextTest do
+defmodule Mora.Auction.ContextTest do
   use ExUnit.Case
 
-  alias Mora.AuctionEngine.Context
+  alias Mora.Auction.Context
   alias Mora.Redix
 
   setup do

@@ -1,8 +1,8 @@
-defmodule Mora.AuctionEngine.Auction.VCGTest do
+defmodule Mora.Auction.Algorithm.VCGTest do
   use ExUnit.Case
-  doctest Mora.AuctionEngine.Auction.VCG
+  doctest Mora.Auction.Algorithm.VCG
 
-  alias Mora.AuctionEngine.Auction.VCG
+  alias Mora.Auction.Algorithm.VCG
 
   @tolerance 1.0e-9
 

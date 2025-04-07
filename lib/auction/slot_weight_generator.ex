@@ -1,4 +1,4 @@
-defmodule Mora.AuctionEngine.SlotWeightGenerator do
+defmodule Mora.Auction.SlotWeightGenerator do
   def linear_slot_weights(0), do: []
 
   def linear_slot_weights(slot_count) do

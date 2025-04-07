@@ -1,9 +1,10 @@
-defmodule Mora.AuctionEngine.AuctionServerWorker do
+defmodule Mora.Auction.AuctionServerWorker do
   use GenServer
 
-  alias Mora.AuctionEngine.Context
-  alias Mora.AuctionEngine.Auction
-  alias Mora.AuctionEngine.Types
+  alias Mora.Auction.Context
+  alias Mora.Auction.Algorithm.GSP
+  alias Mora.Auction.Algorithm.VCG
+  alias Mora.Auction.Types
 
   # Client API
 
@@ -55,13 +56,13 @@ defmodule Mora.AuctionEngine.AuctionServerWorker do
   @spec do_gsp_auction(Types.auction_request()) :: Types.auction_results()
   def do_gsp_auction(req) do
     normalized_req = %{req | bids: normalize_bids(req.bids)}
-    Auction.GSP.do_auction(normalized_req)
+    GSP.do_auction(normalized_req)
   end
 
   @spec do_vcg_auction(Types.auction_request()) :: Types.auction_results()
   def do_vcg_auction(req) do
     normalized_req = %{req | bids: normalize_bids(req.bids)}
-    Auction.VCG.do_auction(normalized_req)
+    VCG.do_auction(normalized_req)
   end
 
   @spec normalize_bids([Types.bid()]) :: [Types.normalized_bid()]

@@ -1,4 +1,4 @@
-defmodule Mora.AuctionEngine.Types do
+defmodule Mora.Auction.Types do
   @type auction_type :: :gsp | :vcg
 
   @type bid :: %{

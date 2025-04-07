@@ -1,6 +1,6 @@
-defmodule Mora.AuctionEngine.AuctionServer do
+defmodule Mora.Auction.AuctionServer do
   use GenServer
-  alias Mora.AuctionEngine.AuctionServerWorker
+  alias Mora.Auction.AuctionServerWorker
 
   require Logger
 

@@ -1,6 +1,6 @@
-defmodule Mora.AuctionEngine.Auction.VCG do
-  alias Mora.AuctionEngine.Types, as: T
-  alias Mora.AuctionEngine.Auction.GSP, as: GSP
+defmodule Mora.Auction.Algorithm.VCG do
+  alias Mora.Auction.Types, as: T
+  alias Mora.Auction.Algorithm.GSP, as: GSP
 
   @placeholder_id "0"
   @default_ctr 1.0

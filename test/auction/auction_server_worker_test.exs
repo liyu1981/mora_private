@@ -1,8 +1,8 @@
-defmodule Mora.AuctionEngine.AuctionServerWorkerTest do
+defmodule Mora.Auction.AuctionServerWorkerTest do
   use ExUnit.Case
 
-  alias Mora.AuctionEngine.AuctionServerWorker
-  alias Mora.AuctionEngine.Context
+  alias Mora.Auction.AuctionServerWorker
+  alias Mora.Auction.Context
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"

@@ -1,8 +1,8 @@
-defmodule Mora.AuctionEngine.BidCalculatorTest do
+defmodule Mora.Auction.BidCalculatorTest do
   use ExUnit.Case
-  doctest Mora.AuctionEngine.BidCalculator
+  doctest Mora.Auction.BidCalculator
 
-  alias Mora.AuctionEngine.BidCalculator
+  alias Mora.Auction.BidCalculator
 
   test "cpm" do
     adjustments = BidCalculator.genfn_bid_adjustment(1.0)

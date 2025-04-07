@@ -1,7 +1,7 @@
-defmodule Mora.AuctionEngine.Context do
+defmodule Mora.Auction.Context do
   alias Mora.Redix
-  alias Mora.AuctionEngine.BidCalculator
-  alias Mora.AuctionEngine.Types
+  alias Mora.Auction.BidCalculator
+  alias Mora.Auction.Types
 
   @spec genfn_bid(atom(), Types.bid()) :: (float() -> float())
   def genfn_bid(:cpa, %{id: id} = _bid) do

@@ -30,9 +30,9 @@ config :mora, Mora.Repo,
 # clickhouse
 config :mora, Mora.ChRepo,
   # url must have db name in the end otherwise Ch will report error
-  url: "http://localhost:8123/mora",
+  url: "http://localhost:8123/mora_test#{System.get_env("MIX_TEST_PARTITION")}",
   username: "default",
-  password: "mora",
+  password: "mora_dev",
   database: "mora_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
