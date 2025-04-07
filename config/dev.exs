@@ -11,6 +11,13 @@ config :mora, Mora.Repo,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
 
+# Configure Clickhouse
+config :mora, Mora.ChRepo,
+  url: "http://localhost:8123/mora_dev",
+  username: "default",
+  password: "mora_dev",
+  database: "mora_dev"
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #

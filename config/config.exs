@@ -8,7 +8,7 @@
 import Config
 
 config :mora,
-  ecto_repos: [Mora.Repo],
+  ecto_repos: [Mora.Repo, Mora.ChRepo],
   generators: [timestamp_type: :utc_datetime]
 
 # Configures the endpoint
@@ -90,8 +90,15 @@ config :mora, Mora.AuctionEngine.Server,
   max_overflow: 2
 
 # Kafka
-config :mora, Mora.Pulse,
-  kafka_hosts: [{"localhost", 9092}]
+config :mora, Mora.Pulse, kafka_hosts: [{"localhost", 9092}]
+
+# clickhouse
+config :mora, Mora.ChRepo,
+  # url must have db name in the end otherwise Ch will report error
+  url: "http://localhost:8123/mora",
+  username: "default",
+  password: "mora",
+  database: "mora"
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
