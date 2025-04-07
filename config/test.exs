@@ -27,6 +27,16 @@ config :mora, Mora.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 
+# clickhouse
+config :mora, Mora.ChRepo,
+  # url must have db name in the end otherwise Ch will report error
+  url: "http://localhost:8123/mora",
+  username: "default",
+  password: "mora",
+  database: "mora_test#{System.get_env("MIX_TEST_PARTITION")}",
+  pool: Ecto.Adapters.SQL.Sandbox,
+  pool_size: System.schedulers_online() * 2
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :mora, MoraWeb.Endpoint,
