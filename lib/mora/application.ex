@@ -10,7 +10,7 @@ defmodule Mora.Application do
     children = [
       Mora.Redix,
       Mora.Repo,
-      # Mora.ChRepo,
+      Mora.ChRepo,
       {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Mora.PubSub},
 
