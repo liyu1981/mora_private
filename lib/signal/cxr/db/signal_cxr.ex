@@ -1,6 +1,9 @@
 defmodule Mora.Signal.Cxr.Db.SignalCxr do
   use Ecto.Schema
   import Ecto.Changeset
+  import Ecto.Query
+
+  alias Mora.Signal.Cxr.Db.SignalCxrType
 
   @primary_key {:id, :string, autogenerate: false}
   schema "signal_cxr" do
@@ -20,5 +23,65 @@ defmodule Mora.Signal.Cxr.Db.SignalCxr do
   def add(attrs) do
     changeset = changeset(%__MODULE__{}, attrs)
     Mora.ChRepo.insert(changeset)
+  end
+
+  def get_ctr(id) do
+    case count_events(id) do
+      [] ->
+        {:not_found, 0.0}
+
+      rows ->
+        {:ok, calculate_ctr(rows)}
+    end
+  end
+
+  def get_cvr(id) do
+    case count_events(id) do
+      [] ->
+        {:not_found, 0.0}
+
+      rows ->
+        {:ok, calculate_cvr(rows, :action)}
+    end
+  end
+
+  # private functions
+
+  defp count_events(id) do
+    query =
+      from(s in __MODULE__,
+        where: s.target_id == ^id,
+        group_by: s.type,
+        select: {s.type, count(s.id)}
+      )
+
+    Mora.ChRepo.all(query)
+  end
+
+  defp calculate_ctr(rows) do
+    impression_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:impression) end)
+
+    click_count = Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:click) end)
+
+    if impression_count > 0 do
+      click_count / impression_count
+    else
+      0.0
+    end
+  end
+
+  defp calculate_cvr(rows, :action) do
+    click_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:click) end)
+
+    action_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:action) end)
+
+    if click_count > 0 do
+      action_count / click_count
+    else
+      0.0
+    end
   end
 end
