@@ -16,6 +16,7 @@ defmodule Mora.Application do
 
       # Start the AuctionEngine server
       {Mora.Auction.AuctionServer, [name: Mora.Auction.AuctionServer]},
+      {Mora.Signal.Cxr.CxrServer, [name: Mora.Signal.Cxr.CxrServer]},
 
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},

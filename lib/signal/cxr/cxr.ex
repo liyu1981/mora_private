@@ -11,8 +11,8 @@ defmodule Mora.Signal.Cxr do
   def add_event(
         p,
         %{
-          "type" => type,
-          "payload" => %{"id" => _, "timestamp" => _, "context" => _}
+          "type" => _type,
+          "payload" => %{"id" => _id, "timestamp" => _ts, "context" => _ctx}
         } = event
       ) do
     GenServer.cast(p, {:add, event})
@@ -42,8 +42,8 @@ defmodule Mora.Signal.Cxr do
         {:add,
          %{
            "type" => type,
-           "payload" => %{"id" => id, "timestamp" => ts, "context" => ctx} = _payload
-         }},
+           "payload" => %{"id" => id, "timestamp" => ts, "context" => ctx}
+         } = _event},
         state
       ) do
     t = SignalCxrType.to_int(type)

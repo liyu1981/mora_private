@@ -7,10 +7,10 @@ defmodule Mora.Signal.Cxr.Db.SignalCxr do
 
   @primary_key {:id, :string, autogenerate: false}
   schema "signal_cxr" do
-    field(:target_id, :string)
-    field(:type, Ch, type: "Int32")
-    field(:timestamp, Ch, type: "DateTime64(3)")
-    field(:context, Ch, type: "Map(String, String)")
+    field :target_id, :string
+    field :type, Ch, type: "Int32"
+    field :timestamp, Ch, type: "DateTime64(3)"
+    field :context, Ch, type: "Map(String, String)"
   end
 
   @doc false

@@ -7,23 +7,12 @@ defmodule Mora.Signal.Cxr.Db.SignalCxrTest do
 
   @tolerance 1.0e-9
 
-  @table_name "signal_cxr"
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"
   @id3 "nyJIJs-CIxNB5YE5jaXKZ"
   @id4 "bo5nqykmXdYz3QGCHur3f"
 
-  setup _tags do
-    # pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Mora.ChRepo, shared: not tags[:async])
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Mora.ChRepo, shared: true)
-
-    on_exit(fn ->
-      Ecto.Adapters.SQL.query!(Mora.ChRepo, "TRUNCATE TABLE #{@table_name}", [])
-      Ecto.Adapters.SQL.Sandbox.stop_owner(pid)
-    end)
-
-    :ok
-  end
+  use Mora.ClickhouseTestHelper, table_name: "signal_cxr"
 
   test "add/1 insert a new event" do
     # Define the attributes for the new event

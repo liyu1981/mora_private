@@ -84,11 +84,6 @@ config :mora, Mora.Redix,
   pool_size: 5,
   max_overflow: 2
 
-# configure the auction engine server pool
-config :mora, Mora.AuctionEngine.Server,
-  pool_size: 5,
-  max_overflow: 2
-
 # Kafka
 config :mora, Mora.Pulse, kafka_hosts: [{"localhost", 9092}]
 
@@ -99,6 +94,16 @@ config :mora, Mora.ChRepo,
   username: "default",
   password: "mora",
   database: "mora"
+
+# configure the auction engine server pool
+config :mora, Mora.Auction.AuctionServer,
+  pool_size: 5,
+  max_overflow: 2
+
+# configure the signal cxr server pool
+config :mora, Mora.Signal.Cxr.CxrServer,
+  pool_size: 5,
+  max_overflow: 2
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
