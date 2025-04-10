@@ -6,7 +6,7 @@ defmodule Mora.Auction.AuctionServerWorker do
   alias Mora.Auction.Algorithm.VCG
   alias Mora.Auction.Types
 
-  # Client API
+  # public API
 
   def ping(pid) do
     GenServer.call(pid, :ping)
@@ -25,7 +25,7 @@ defmodule Mora.Auction.AuctionServerWorker do
     GenServer.start_link(__MODULE__, initial_state)
   end
 
-  # implementation
+  # callbacks implementation
 
   @impl true
   def init(initial_state) do
