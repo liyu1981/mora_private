@@ -1,4 +1,4 @@
-defmodule Mora.Pulse.Supervisor do
+defmodule Mora.Signal.Supervisor do
   use Supervisor
 
   def start_link(init_arg) do

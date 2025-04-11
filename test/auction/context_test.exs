@@ -2,12 +2,8 @@ defmodule Mora.Auction.ContextTest do
   use ExUnit.Case
 
   alias Mora.Auction.Context
-  alias Mora.Redix
 
-  setup do
-    Redix.command(["FLUSHDB"])
-    :ok
-  end
+  use Mora.RedixTestHelper
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
 
