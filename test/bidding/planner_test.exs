@@ -1,14 +1,16 @@
 defmodule Mora.Bidding.PlannerTest do
   use ExUnit.Case
 
-  alias Mora.Bidding.Planner
-  alias Mora.Auction.Context
+  import Mock
 
-  use Mora.RedixTestHelper
+  alias Mora.Bidding.Planner
+
+  @tolerance 0.0001
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"
   @id3 "nyJIJs-CIxNB5YE5jaXKZ"
+  @slot_id1 "slot1"
 
   test "simple ad with fixed cpm/cpc/cpa" do
     ad = %{aid: @id1, bidding: %{cpm: 0.5}}
@@ -16,16 +18,43 @@ defmodule Mora.Bidding.PlannerTest do
     assert ad.bid.id == @id1
     assert ad.bid.cpm == 0.5
 
-    {:ok, _} = Context.set_system_context(%{ctr: 0.01})
     ad = %{aid: @id2, bidding: %{cpc: 0.03}}
     ad = Planner.plan(ad)
     assert ad.bid.id == @id2
-    assert ad.bid.cpm == 3.0
+    assert ad.bid.cpc == 0.03
 
-    {:ok, _} = Context.set_system_context(%{ctr: 0.01, cvr: 0.05})
     ad = %{aid: @id3, bidding: %{cpa: 0.00065}}
     ad = Planner.plan(ad)
     assert ad.bid.id == @id3
-    assert ad.bid.cpm == 1.3
+    assert ad.bid.cpa == 0.00065
+  end
+
+  test "complex ad need pacing" do
+    with_mock(Mora.Measurement.Ad, [:passthrough],
+      query_current_bid: fn _, t ->
+        case t do
+          :cpm -> 0.05
+          :cpc -> 0.3
+          :cpa -> 6.5
+        end
+      end,
+      query_spent: fn _, _, _ -> 50.0 end
+    ) do
+      with_mock(DateTime, [:passthrough], utc_now: fn -> ~U[2023-10-02 00:00:00Z] end) do
+        ad = %{
+          aid: @id1,
+          placement: %{slot_id: @slot_id1},
+          bidding: %{
+            budget: 700.0,
+            time_range: %{from: ~U[2023-10-01 00:00:00Z], to: ~U[2023-10-07 23:59:59Z]},
+            cost_bias: :cpm
+          }
+        }
+
+        ad = Planner.plan(ad)
+        assert ad.bid.id == @id1
+        assert_in_delta(ad.bid.cpm, 0.05 * (700 / 7 / 50), @tolerance)
+      end
+    end
   end
 end

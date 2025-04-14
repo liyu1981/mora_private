@@ -1,5 +1,5 @@
 defmodule Mora.Bidding.Planner do
-  alias Mora.Auction.Context
+  alias Mora.Bidding.Pacing
 
   def plan(%{aid: aid, bidding: %{cpm: cpm}} = ad) do
     Map.put(ad, :bid, %{
@@ -9,20 +9,55 @@ defmodule Mora.Bidding.Planner do
   end
 
   def plan(%{aid: aid, bidding: %{cpc: cpc}} = ad) do
-    cpc2cpm_fn = Context.genfn_bid(:cpc, %{id: aid})
-
     Map.put(ad, :bid, %{
-      id: ad.aid,
-      cpm: cpc2cpm_fn.(cpc)
+      id: aid,
+      cpc: cpc
     })
   end
 
   def plan(%{aid: aid, bidding: %{cpa: cpa}} = ad) do
-    cpa2cpm_fn = Context.genfn_bid(:cpa, %{id: aid})
-
     Map.put(ad, :bid, %{
-      id: ad.aid,
-      cpm: cpa2cpm_fn.(cpa)
+      id: aid,
+      cpa: cpa
+    })
+  end
+
+  def plan(
+        %{
+          aid: aid,
+          placement: %{slot_id: sid},
+          bidding: %{budget: budget, time_range: %{from: _, to: _} = tr, cost_bias: :cpm}
+        } = ad
+      ) do
+    Map.put(ad, :bid, %{
+      id: aid,
+      cpm: Pacing.compute(:cpm, {aid, sid, budget, tr, :cpm})
+    })
+  end
+
+  def plan(
+        %{
+          aid: aid,
+          placement: %{slot_id: sid},
+          bidding: %{budget: budget, time_range: %{from: _, to: _} = tr, cost_bias: :cpc}
+        } = ad
+      ) do
+    Map.put(ad, :bid, %{
+      id: aid,
+      cpc: Pacing.compute(:cpc, {aid, sid, budget, tr, :cpc})
+    })
+  end
+
+  def plan(
+        %{
+          aid: aid,
+          placement: %{slot_id: sid},
+          bidding: %{budget: budget, time_range: %{from: _, to: _} = tr, cost_bias: :cpa}
+        } = ad
+      ) do
+    Map.put(ad, :bid, %{
+      id: aid,
+      cpa: Pacing.compute(:cpa, {aid, sid, budget, tr, :cpa})
     })
   end
 end

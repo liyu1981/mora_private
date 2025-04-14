@@ -47,7 +47,7 @@ defmodule Mora.Signal.Cxr.Db.SignalCxr do
 
   # private functions
 
-  defp count_events(id) do
+  def count_events(id) do
     query =
       from(s in __MODULE__,
         where: s.target_id == ^id,
