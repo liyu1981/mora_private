@@ -3,8 +3,8 @@ defmodule Mora.Signal.Cxr do
 
   require Logger
 
-  alias Mora.Signal.Cxr.Db.SignalCxr
-  alias Mora.Signal.Cxr.Db.SignalCxrType
+  alias Mora.Db.Ch.SignalCxr
+  alias Mora.Db.Ch.SignalCxrType
 
   # public API
 

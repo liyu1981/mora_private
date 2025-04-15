@@ -1,8 +1,8 @@
-defmodule Mora.Signal.Cxr.Db.SignalCxrTest do
+defmodule Mora.Db.Ch.SignalCxrTest do
   use ExUnit.Case
 
-  alias Mora.Signal.Cxr.Db.SignalCxr
-  alias Mora.Signal.Cxr.Db.SignalCxrType
+  alias Mora.Db.Ch.SignalCxr
+  alias Mora.Db.Ch.SignalCxrType
   alias Mora.UtilHelper
 
   @tolerance 1.0e-9
