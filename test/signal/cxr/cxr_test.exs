@@ -1,6 +1,8 @@
-defmodule Mora.Db.Ch.SignalCxrTest do
+defmodule Mora.Signal.CxrTest do
   use ExUnit.Case
 
+  alias Mora.Signal.Cxr.CxrServerTest
+  alias Mora.Signal.Cxr
   alias Mora.Db.Ch.SignalCxr
   alias Mora.Db.Ch.SignalCxrType
   alias Mora.UtilHelper
@@ -25,7 +27,7 @@ defmodule Mora.Db.Ch.SignalCxrTest do
     }
 
     # Call the add function to insert the event
-    {:ok, _} = SignalCxr.add(attrs)
+    {:ok, _} = Cxr.add(attrs)
 
     # Fetch the event from the database
     event = Mora.ChRepo.get(SignalCxr, @id1)
@@ -65,20 +67,20 @@ defmodule Mora.Db.Ch.SignalCxrTest do
       context: %{}
     }
 
-    {:ok, _} = SignalCxr.add(attrs1)
-    {:ok, _} = SignalCxr.add(attrs2)
-    {:ok, _} = SignalCxr.add(attrs3)
+    {:ok, _} = Cxr.add(attrs1)
+    {:ok, _} = Cxr.add(attrs2)
+    {:ok, _} = Cxr.add(attrs3)
 
     # Test CTR
-    {:ok, ctr} = SignalCxr.get_ctr(@id1)
+    {:ok, ctr} = Cxr.get_ctr(@id1)
     assert_in_delta(ctr, 1.0, @tolerance)
 
     # Test CVR
-    {:ok, cvr} = SignalCxr.get_cvr(@id1)
+    {:ok, cvr} = Cxr.get_cvr(@id1)
     assert_in_delta(cvr, 1.0, @tolerance)
 
-    {:not_found, _} = SignalCxr.get_ctr(@id2)
-    {:not_found, _} = SignalCxr.get_cvr(@id2)
+    {:not_found, _} = Cxr.get_ctr(@id2)
+    {:not_found, _} = Cxr.get_cvr(@id2)
   end
 
   test "get_ctr/1 get_cvr/1 edge case: no impression for ctr" do
@@ -90,9 +92,9 @@ defmodule Mora.Db.Ch.SignalCxrTest do
       context: %{}
     }
 
-    {:ok, _} = SignalCxr.add(attrs2)
+    {:ok, _} = Cxr.add(attrs2)
 
-    {:ok, ctr} = SignalCxr.get_ctr(@id1)
+    {:ok, ctr} = Cxr.get_ctr(@id1)
     assert_in_delta(ctr, 0.0, @tolerance)
   end
 
@@ -105,9 +107,9 @@ defmodule Mora.Db.Ch.SignalCxrTest do
       context: %{}
     }
 
-    {:ok, _} = SignalCxr.add(attrs3)
+    {:ok, _} = Cxr.add(attrs3)
 
-    {:ok, cvr} = SignalCxr.get_cvr(@id1)
+    {:ok, cvr} = Cxr.get_cvr(@id1)
     assert_in_delta(cvr, 0.0, @tolerance)
   end
 end

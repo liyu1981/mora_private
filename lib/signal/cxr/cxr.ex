@@ -1,8 +1,10 @@
 defmodule Mora.Signal.Cxr do
   use GenServer
+  import Ecto.Query
 
   require Logger
 
+  alias Mora.ChRepo
   alias Mora.Db.Ch.SignalCxr
   alias Mora.Db.Ch.SignalCxrType
 
@@ -75,4 +77,66 @@ defmodule Mora.Signal.Cxr do
   end
 
   # private functions
+
+  def add(attrs) do
+    changeset = SignalCxr.changeset(%SignalCxr{}, attrs)
+    ChRepo.insert(changeset)
+  end
+
+  def get_ctr(id) do
+    case count_events(id) do
+      [] ->
+        {:not_found, 0.0}
+
+      rows ->
+        {:ok, calculate_ctr(rows)}
+    end
+  end
+
+  def get_cvr(id) do
+    case count_events(id) do
+      [] ->
+        {:not_found, 0.0}
+
+      rows ->
+        {:ok, calculate_cvr(rows, :action)}
+    end
+  end
+
+  def count_events(id) do
+    query =
+      from s in SignalCxr,
+        where: s.target_id == ^id,
+        group_by: s.type,
+        select: {s.type, count(s.id)}
+
+    Mora.ChRepo.all(query)
+  end
+
+  def calculate_ctr(rows) do
+    impression_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:impression) end)
+
+    click_count = Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:click) end)
+
+    if impression_count > 0 do
+      click_count / impression_count
+    else
+      0.0
+    end
+  end
+
+  def calculate_cvr(rows, :action) do
+    click_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:click) end)
+
+    action_count =
+      Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:action) end)
+
+    if click_count > 0 do
+      action_count / click_count
+    else
+      0.0
+    end
+  end
 end
