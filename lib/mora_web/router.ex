@@ -2,7 +2,7 @@ defmodule MoraWeb.Router do
   use MoraWeb, :router
 
   @swagger_ui_config [
-    path: "/docs/openapi",
+    path: "/api/spec/openapi",
     default_model_expand_depth: 3,
     display_operation_id: true,
     csp_nonce_assign_key: %{script: :script_src_nonce, style: :style_src_nonce}
