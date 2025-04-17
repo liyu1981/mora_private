@@ -14,18 +14,28 @@ defmodule Mora.Db.Ch.SignalCxr do
 
   @doc false
   def changeset(signal_cxr, attrs) do
-    attrs =
-      Map.update(attrs, "context", nil, fn
-        value when is_binary(value) ->
-          case Jason.decode(value) do
-            {:ok, decoded} when is_map(decoded) -> decoded
-            # fallback to trigger validation error
-            _ -> value
-          end
+    context_key =
+      cond do
+        Map.has_key?(attrs, :context) -> :context
+        Map.has_key?(attrs, "context") -> "context"
+        true -> nil
+      end
 
-        value ->
-          value
-      end)
+    attrs =
+      if context_key do
+        Map.update(attrs, context_key, nil, fn
+          value when is_binary(value) ->
+            case Jason.decode(value) do
+              {:ok, decoded} when is_map(decoded) -> decoded
+              _ -> value
+            end
+
+          value ->
+            value
+        end)
+      else
+        attrs
+      end
 
     signal_cxr
     |> cast(attrs, [:id, :target_id, :type, :timestamp, :user_id, :session_id, :context])

@@ -5,9 +5,6 @@ defmodule MoraApi.Schemas do
   # check here: https://github.com/open-api-spex/open_api_spex/blob/master/examples/phoenix_app/lib/phoenix_app_web/schemas.ex for examples
 
   defmodule EventParams do
-    require OpenApiSpex
-    @behaviour OpenApiSpex.Schema
-
     OpenApiSpex.schema(%{
       title: "Event body params",
       description: "params passed to event API by POST",

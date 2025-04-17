@@ -50,7 +50,7 @@ defmodule Mora.Signal.Cxr do
       ) do
     t = SignalCxrType.to_int(type)
 
-    SignalCxr.add(
+    add(
       %{}
       |> Map.put(:id, Nanoid.generate())
       |> Map.put(:target_id, id)
@@ -68,12 +68,12 @@ defmodule Mora.Signal.Cxr do
 
   @impl true
   def handle_call({:get_ctr, id}, _from, state) do
-    {:reply, SignalCxr.get_ctr(id), state}
+    {:reply, get_ctr(id), state}
   end
 
   @impl true
   def handle_call({:get_cvr, id}, _from, state) do
-    {:reply, SignalCxr.get_cvr(id), state}
+    {:reply, get_cvr(id), state}
   end
 
   # private functions
