@@ -15,7 +15,7 @@ defmodule Mora.Auction.AuctionServerWorkerTest do
   @tolerance 1.0e-9
 
   setup do
-    Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
+    {:ok, _} = Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
     {:ok, pid} = AuctionServerWorker.start_link([])
     {:ok, auction_server: pid}
   end

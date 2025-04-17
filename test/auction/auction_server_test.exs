@@ -1,7 +1,8 @@
 defmodule Mora.Auction.AuctionServerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case
 
   alias Mora.Auction.AuctionServer
+  alias Mora.Auction.Context
 
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"
@@ -12,6 +13,11 @@ defmodule Mora.Auction.AuctionServerTest do
   @slot_id3 "slot3"
 
   @tolerance 1.0e-9
+
+  setup do
+    {:ok, _} = Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
+    :ok
+  end
 
   test "ping" do
     assert :pong == AuctionServer.ping()

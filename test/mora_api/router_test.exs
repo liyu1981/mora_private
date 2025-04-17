@@ -1,6 +1,8 @@
 defmodule MoraApi.RouterTest do
   use MoraWeb.ConnCase, async: true
 
+  use Mora.APITestHelper
+
   test "GET /spec/openapi", %{conn: conn} do
     conn = get(conn, "/api/spec/openapi")
     assert json_response(conn, 200)["info"]["title"] == "Project Mora API"
