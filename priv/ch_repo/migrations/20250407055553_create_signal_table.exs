@@ -7,9 +7,9 @@ defmodule Mora.ChRepo.Migrations.CreateSignalTable do
       primary_key: false,
       engine: "MergeTree",
       options: [
-        order_by: "id"
+        order_by: "tuple()"
       ]) do
-      add :id, :string, primary_key: true
+      add :id, :string, null: false
       add :target_id, :string, null: false
       add :type, :"Int32", null: false
       add :timestamp, :"DateTime64(3)", null: false

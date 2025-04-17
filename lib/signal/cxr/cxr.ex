@@ -110,7 +110,7 @@ defmodule Mora.Signal.Cxr do
         group_by: s.type,
         select: {s.type, count(s.id)}
 
-    Mora.ChRepo.all(query)
+    ChRepo.all(query)
   end
 
   def calculate_ctr(rows) do

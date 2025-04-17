@@ -1,0 +1,92 @@
+defmodule MoraApi.Controllers.Event do
+  use MoraApi, :controller
+  use OpenApiSpex.ControllerSpecs
+
+  alias Mora.ChRepo
+  alias Mora.Db.Ch.SignalCxr
+  alias Mora.Db.Ch.SignalCxrType
+  alias MoraApi.Schemas
+
+  require Logger
+
+  tags(["event"])
+
+  operation :index,
+    summary: "Event API, a.k.a., pixel",
+    parameters: [
+      id: [
+        in: :query,
+        type: :string,
+        description: "id of this pixel",
+        example: "CgImZdncxoVV_oyt8HjDq"
+      ],
+      target_id: [
+        in: :query,
+        type: :string,
+        description: "target pixel/ad/slot/tracking id",
+        example: "CgImZdncxoVV_oyt8HjDq"
+      ],
+      type: [
+        in: :query,
+        type: :integer,
+        description: "event type, #{SignalCxrType.possible_values()}",
+        example: 0
+      ],
+      timestamp: [in: :query, type: :string],
+      user_id: [in: :query, type: :string],
+      session_id: [in: :query, type: :string],
+      context: [in: :query, type: :object]
+    ],
+    request_body: {
+      "Optional body",
+      "application/json",
+      Schemas.EventParams
+    },
+    responses: [
+      ok: {
+        "1x1 transparent PNG pixel",
+        "image/png",
+        %OpenApiSpex.Schema{
+          type: :string,
+          format: :binary
+        }
+      }
+    ]
+
+  def index(%Plug.Conn{body_params: body, query_params: query} = conn, _params) do
+    params = Map.merge(body, query)
+    changeset = SignalCxr.changeset(%SignalCxr{}, params)
+
+    if changeset.valid? do
+      case ChRepo.insert(changeset) do
+        {:ok, _record} ->
+          resp_pixel_png(conn)
+
+        {:error, reason} ->
+          Logger.error("Database insert error: #{inspect(reason)}")
+
+          conn
+          |> put_status(:internal_server_error)
+          |> json(%{error: "Internal server error"})
+      end
+    else
+      Logger.warning("Validation failed: #{inspect(changeset.errors)}")
+
+      conn
+      |> put_status(:bad_request)
+      |> json(%{error: "Invalid input", details: "#{inspect(changeset.errors)}"})
+    end
+  end
+
+  defp resp_pixel_png(conn) do
+    pixel_png =
+      <<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8,
+        6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 1, 115, 82, 71, 66, 0, 174, 206, 28, 233, 0, 0, 0,
+        10, 73, 68, 65, 84, 8, 153, 99, 0, 1, 0, 0, 5, 0, 1, 13, 10, 46, 122, 0, 0, 0, 0, 73, 69,
+        78, 68, 174, 66, 96, 130>>
+
+    conn
+    |> put_resp_content_type("image/png")
+    |> send_resp(200, pixel_png)
+  end
+end

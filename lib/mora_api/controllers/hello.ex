@@ -4,28 +4,41 @@ defmodule MoraApi.Controllers.Hello do
 
   tags(["hello"])
 
-  defmodule HelloResponse do
-    require OpenApiSpex
+  # defmodule HelloResponse do
+  #   require OpenApiSpex
 
-    @behaviour OpenApiSpex.Schema
+  #   @behaviour OpenApiSpex.Schema
 
-    def schema do
-      %OpenApiSpex.Schema{
-        type: :object,
-        properties: %{
-          message: %OpenApiSpex.Schema{
-            type: :string,
-            example: "Hello from API"
-          }
-        },
-        required: [:message]
-      }
-    end
-  end
+  #   def schema do
+  #     %OpenApiSpex.Schema{
+  #       type: :object,
+  #       properties: %{
+  #         message: %OpenApiSpex.Schema{
+  #           type: :string,
+  #           example: "Hello from API"
+  #         }
+  #       },
+  #       required: [:message]
+  #     }
+  #   end
+  # end
 
   operation :index,
     summary: "hello",
-    responses: [ok: {"hello world response", "application/json", HelloResponse}]
+    responses: [
+      ok:
+        {"hello world response", "application/json",
+         %OpenApiSpex.Schema{
+           type: :object,
+           properties: %{
+             message: %OpenApiSpex.Schema{
+               type: :string,
+               example: "Hello from API"
+             }
+           },
+           required: [:message]
+         }}
+    ]
 
   def index(conn, _params) do
     json(conn, %{message: "Hello from API"})
