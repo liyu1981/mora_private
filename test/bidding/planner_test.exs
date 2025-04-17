@@ -54,6 +54,34 @@ defmodule Mora.Bidding.PlannerTest do
         ad = Planner.plan(ad)
         assert ad.bid.id == @id1
         assert_in_delta(ad.bid.cpm, 0.05 * (700 / 7 / 50), @tolerance)
+
+        ad = %{
+          aid: @id1,
+          placement: %{slot_id: @slot_id1},
+          bidding: %{
+            budget: 700.0,
+            time_range: %{from: ~U[2023-10-01 00:00:00Z], to: ~U[2023-10-07 23:59:59Z]},
+            cost_bias: :cpc
+          }
+        }
+
+        ad = Planner.plan(ad)
+        assert ad.bid.id == @id1
+        assert_in_delta(ad.bid.cpc, 0.3 * (700 / 7 / 50), @tolerance)
+
+        ad = %{
+          aid: @id1,
+          placement: %{slot_id: @slot_id1},
+          bidding: %{
+            budget: 700.0,
+            time_range: %{from: ~U[2023-10-01 00:00:00Z], to: ~U[2023-10-07 23:59:59Z]},
+            cost_bias: :cpa
+          }
+        }
+
+        ad = Planner.plan(ad)
+        assert ad.bid.id == @id1
+        assert_in_delta(ad.bid.cpa, 6.5 * (700 / 7 / 50), @tolerance)
       end
     end
   end
