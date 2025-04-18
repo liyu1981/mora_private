@@ -5,8 +5,8 @@ defmodule Mora.Common.ExpressionTest do
 
   test "good cases" do
     context = %{
-      "fn_true" => fn _ -> true end,
-      "fn_false" => fn _ -> false end
+      "fn_true" => fn -> true end,
+      "fn_false" => fn -> false end
     }
 
     assert false == Expression.eval({:and, [{"fn_true", []}, {"fn_false", []}]}, context)
@@ -22,6 +22,22 @@ defmodule Mora.Common.ExpressionTest do
                 ]},
                context
              )
+  end
+
+  test "function arity" do
+    context = %{
+      "fn_flip" => fn x ->
+        if is_boolean(x) do
+          !x
+        else
+          false
+        end
+      end
+    }
+
+    assert_raise BadArityError, fn -> Expression.eval({:or, [{"fn_flip", []}]}, context) end
+    assert true == Expression.eval({:or, [{"fn_flip", [false]}]}, context)
+    assert false == Expression.eval({:or, [{"fn_flip", [:test]}]}, context)
   end
 
   test "bad cases" do

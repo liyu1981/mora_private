@@ -23,8 +23,12 @@ defmodule Mora.Common.Expression do
 
   def eval({fn_name, fn_params}, context) do
     case Map.fetch(context, fn_name) do
-      {:ok, fun} when is_function(fun, 1) ->
-        fun.(fn_params)
+      {:ok, fun} when is_function(fun) ->
+        case fn_params do
+          args when is_list(args) -> apply(fun, args)
+          # single argument
+          arg -> fun.(arg)
+        end
 
       _ ->
         raise ArgumentError, "Function #{inspect(fn_name)} not found or invalid in context"
