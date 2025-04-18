@@ -24,6 +24,7 @@ defmodule MoraApi.Router do
     get "/hello", Controllers.Hello, :index
     get "/event", Controllers.Event, :index
     post "/event", Controllers.Event, :index
+    post "/auction", Controllers.Auction, :index
   end
 
   scope "/", MoraApi do

@@ -34,4 +34,37 @@ defmodule MoraApi.Schemas do
       additionalProperties: false
     })
   end
+
+  defmodule AuctionParams do
+    OpenApiSpex.schema(%{
+      title: "Auction body params",
+      description: "The params for which/how/what to return",
+      type: :object,
+      properties: %{
+        type: %Schema{type: :string, enum: ["banner", "video", "product"]},
+        slots: %Schema{
+          type: :array,
+          items: %Schema{type: :string}
+        },
+        algorithm: %Schema{type: :string, enum: ["gsp", "vcg"]}
+      },
+      examples: [
+        %{
+          type: "banner",
+          slots: ["CdO_hvDqURrghhE2-1MXv", "CgImZdncxoVV_oyt8HjDq"]
+        },
+        %{
+          type: "product",
+          slots: ["CdO_hvDqURrghhE2-1MXv", "CgImZdncxoVV_oyt8HjDq"]
+        },
+        %{
+          type: "product",
+          slots: ["CdO_hvDqURrghhE2-1MXv", "CgImZdncxoVV_oyt8HjDq"],
+          algorithm: "gsp"
+        }
+      ],
+      required: [:type, :slots],
+      additionalProperties: false
+    })
+  end
 end
