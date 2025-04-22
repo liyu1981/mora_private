@@ -105,6 +105,12 @@ config :mora, Mora.Signal.Cxr.CxrServer,
   pool_size: 5,
   max_overflow: 2
 
+# configure the open search
+config :mora, Mora.OpenSearch,
+  url: "http://localhost:9200",
+  username: "admin",
+  password: "admin"
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"

@@ -20,6 +20,7 @@ defmodule Mora.Application do
 
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},
+      {Mora.OpenSearch, []},
       MoraWeb.Telemetry,
       # Start a worker by calling: Mora.Worker.start_link(arg)
       # {Mora.Worker, arg},
