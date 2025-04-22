@@ -4,6 +4,7 @@ defmodule Mora.Recall.Filters.AudienceFilterTest do
   alias Mora.Recall.Filters.AudienceFilter
 
   import Mock
+  import ExUnit.CaptureLog
 
   test "normal cases" do
     with_mock(Mora.Recall.UserContext, [],
@@ -28,8 +29,17 @@ defmodule Mora.Recall.Filters.AudienceFilterTest do
     with_mock(Mora.Recall.UserContext, [:passthrough],
       gen_context: fn :audience_filter, _, _ -> %{} end
     ) do
-      assert [] ==
-               AudienceFilter.filter([%{target_spec: {:or, [{"fn_true", []}]}}], "uid1", "sid1")
+      log =
+        capture_log(fn ->
+          assert [] ==
+                   AudienceFilter.filter(
+                     [%{target_spec: {:or, [{"fn_true", []}]}}],
+                     "uid1",
+                     "sid1"
+                   )
+        end)
+
+      assert log =~ "Expression eval failed for ad"
     end
   end
 end

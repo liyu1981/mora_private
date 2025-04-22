@@ -4,6 +4,7 @@ defmodule MoraApi.Controllers.EventTest do
   alias Mora.Signal.Cxr
 
   import Mock
+  import ExUnit.CaptureLog
 
   use Mora.APITestHelper
 
@@ -51,50 +52,80 @@ defmodule MoraApi.Controllers.EventTest do
   end
 
   test "bad request GET/POST /api/events", %{conn: conn} do
-    conn = get(conn, "/api/event")
-    assert conn.status == 400
+    log =
+      capture_log(fn ->
+        conn = get(conn, "/api/event")
+        assert conn.status == 400
+      end)
 
-    conn = post(conn, "/api/event")
-    assert conn.status == 400
+    assert log =~ "Validation failed:"
 
-    conn =
-      get(
-        conn,
-        "/api/event?id=#{@id1}&target_id=#{@id2}&type=0&timestamp=20231001T12:00&user_id=user123&session_id=session456&context=%7B%22key1%22%3A%22value1%22%2C%22key2%22%3A%22value2%22%7D"
-      )
+    log =
+      capture_log(fn ->
+        conn = post(conn, "/api/event")
+        assert conn.status == 400
+      end)
 
-    assert conn.status == 400
+    assert log =~ "Validation failed:"
 
-    conn =
-      post(conn, "/api/event", %{
-        timestamp: "20231002T12:00:00Z"
-      })
+    log =
+      capture_log(fn ->
+        conn =
+          get(
+            conn,
+            "/api/event?id=#{@id1}&target_id=#{@id2}&type=0&timestamp=20231001T12:00&user_id=user123&session_id=session456&context=%7B%22key1%22%3A%22value1%22%2C%22key2%22%3A%22value2%22%7D"
+          )
 
-    assert conn.status == 400
+        assert conn.status == 400
+      end)
+
+    assert log =~ "Validation failed:"
+
+    log =
+      capture_log(fn ->
+        conn =
+          post(conn, "/api/event", %{
+            timestamp: "20231002T12:00:00Z"
+          })
+
+        assert conn.status == 400
+      end)
+
+    assert log =~ "Validation failed:"
 
     with_mock(Mora.ChRepo, [:passthrough],
       insert: fn _changeset -> {:error, "for test db error"} end
     ) do
-      conn =
-        get(
-          conn,
-          "/api/event?id=#{@id1}&target_id=#{@id2}&type=0&timestamp=2023-10-01T12:00:00Z&user_id=user123&session_id=session456&context=%7B%22key1%22%3A%22value1%22%2C%22key2%22%3A%22value2%22%7D"
-        )
+      log =
+        capture_log(fn ->
+          conn =
+            get(
+              conn,
+              "/api/event?id=#{@id1}&target_id=#{@id2}&type=0&timestamp=2023-10-01T12:00:00Z&user_id=user123&session_id=session456&context=%7B%22key1%22%3A%22value1%22%2C%22key2%22%3A%22value2%22%7D"
+            )
 
-      assert conn.status == 500
+          assert conn.status == 500
+        end)
 
-      conn =
-        post(conn, "/api/event", %{
-          id: @id1,
-          target_id: @id2,
-          type: 1,
-          timestamp: "2023-10-02T12:00:00Z",
-          user_id: "user1234",
-          session_id: "session456",
-          context: %{}
-        })
+      assert log =~ "[error] Database insert error: \"for test db error\""
 
-      assert conn.status == 500
+      log =
+        capture_log(fn ->
+          conn =
+            post(conn, "/api/event", %{
+              id: @id1,
+              target_id: @id2,
+              type: 1,
+              timestamp: "2023-10-02T12:00:00Z",
+              user_id: "user1234",
+              session_id: "session456",
+              context: %{}
+            })
+
+          assert conn.status == 500
+        end)
+
+      assert log =~ "[error] Database insert error: \"for test db error\""
     end
   end
 end
