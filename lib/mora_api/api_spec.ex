@@ -1,5 +1,4 @@
 defmodule MoraApi.ApiSpec do
-  alias MoraApi.Schemas.AndOrExpression
   alias OpenApiSpex.{OpenApi, Info, Server, Paths, Components, SecurityScheme}
 
   def spec do

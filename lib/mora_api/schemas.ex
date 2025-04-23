@@ -7,18 +7,26 @@ defmodule MoraApi.Schemas do
 
   # this file is only for components
 
-  defmodule AndOrExpression do
+  defmodule GeneralExpression do
     OpenApiSpex.schema(%{
       title: "AndOrExpression",
-      description: "A logical expression with :and / :or combining strings or nested expressions",
+      description:
+        "A logical expression with :and / :or / :not combining strings or nested expressions",
       anyOf: [
         %Schema{type: :string},
         %Schema{
           type: :object,
           properties: %{
+            not: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
+          },
+          required: [:not]
+        },
+        %Schema{
+          type: :object,
+          properties: %{
             and: %Schema{
               type: :array,
-              items: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+              items: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
             }
           },
           required: [:and]
@@ -28,7 +36,7 @@ defmodule MoraApi.Schemas do
           properties: %{
             or: %Schema{
               type: :array,
-              items: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+              items: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
             }
           },
           required: [:or]
@@ -39,7 +47,7 @@ defmodule MoraApi.Schemas do
 
   def all_components do
     %{
-      AndOrExpression: AndOrExpression
+      GeneralExpression: GeneralExpression
     }
   end
 end

@@ -25,11 +25,11 @@ defmodule MoraApi.Controllers.Auction do
       }
     ]
 
-  def index(conn, _params) do
+  def index(%Plug.Conn{body_params: body_params} = conn, _params) do
     # TODO: fill this place with real impl
 
     results =
-      Mora.Recall.recall_ads()
+      Mora.Recall.recall_ads(body_params)
       |> Mora.Bidding.place_bids()
       |> Mora.Auction.do_auction()
 

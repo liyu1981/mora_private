@@ -18,7 +18,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
               type: :object,
               properties: %{
                 type: %Schema{type: :string, enum: ["keyword"]},
-                expr: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+                expr: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
               },
               required: [:type, :expression]
             },
@@ -27,7 +27,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
               type: :object,
               properties: %{
                 type: %Schema{type: :string, enum: ["category"]},
-                expr: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+                expr: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
               },
               required: [:type, :expression]
             },
