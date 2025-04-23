@@ -6,16 +6,16 @@ defmodule MoraApi.Controllers.Auction do
   use MoraApi, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias MoraApi.Schemas
+  alias MoraApi.Controllers.AuctionSchemas
 
   tags(["auction"])
 
   operation :index,
     summary: "Ask the system to return ads for list of ad slots",
     request_body: {
-      "The params for which/how/what to return",
+      "auction body, must provide",
       "application/json",
-      Schemas.AuctionParams
+      AuctionSchemas.AuctionBody
     },
     responses: [
       ok: {
@@ -27,8 +27,14 @@ defmodule MoraApi.Controllers.Auction do
 
   def index(conn, _params) do
     # TODO: fill this place with real impl
+
+    results =
+      Mora.Recall.recall_ads()
+      |> Mora.Bidding.place_bids()
+      |> Mora.Auction.do_auction()
+
     conn
     |> put_status(:ok)
-    |> json([])
+    |> json(results)
   end
 end

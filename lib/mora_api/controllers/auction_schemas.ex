@@ -1,0 +1,111 @@
+defmodule MoraApi.Controllers.AuctionSchemas do
+  require OpenApiSpex
+  alias OpenApiSpex.Schema
+  alias OpenApiSpex.Reference
+
+  defmodule AuctionBody do
+    OpenApiSpex.schema(%{
+      title: "AuctionBody",
+      description: "The params for which/how/what to return",
+      type: :object,
+      properties: %{
+        type: %Schema{type: :string, enum: ["gsp", "vcg"]},
+        objective: %Schema{type: :string, enum: ["reach", "conversion"]},
+        recall: %Schema{
+          oneOf: [
+            %Schema{
+              title: "KeywordRecall",
+              type: :object,
+              properties: %{
+                type: %Schema{type: :string, enum: ["keyword"]},
+                expr: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+              },
+              required: [:type, :expression]
+            },
+            %Schema{
+              title: "CategoryRecall",
+              type: :object,
+              properties: %{
+                type: %Schema{type: :string, enum: ["category"]},
+                expr: %Reference{"$ref": "#/components/schemas/AndOrExpression"}
+              },
+              required: [:type, :expression]
+            },
+            %Schema{
+              title: "CustomQueryRecall",
+              type: :object,
+              properties: %{
+                type: %Schema{type: :string, enum: ["custom_query"]},
+                query: %Schema{type: :object}
+              },
+              required: [:type, :query]
+            }
+          ]
+        },
+        slots: %Schema{
+          type: :array,
+          items: %Schema{type: :string}
+        },
+        user_id: %Schema{type: :string},
+        session_id: %Schema{type: :string}
+      },
+      example: %{
+        type: "gsp",
+        objective: "reach",
+        recall: %{
+          type: "keyword",
+          expr: "iphone"
+        },
+        slots: ["slot1", "slot2"],
+        user_id: "user123",
+        session_id: "session456"
+      },
+      # TODO: replace example with examples after
+      # https://github.com/open-api-spex/open_api_spex/pull/654 is released to mix
+      # examples: %{
+      #   "recall with single keyword" => %{
+      #     type: "gsp",
+      #     objective: "reach",
+      #     recall: %{
+      #       type: "keyword",
+      #       expr: "iphone"
+      #     },
+      #     slots: ["slot1", "slot2"],
+      #     user_id: "user123",
+      #     session_id: "session456"
+      #   },
+      #   "recall with custom query" => %{
+      #     type: "vcg",
+      #     objective: "conversion",
+      #     recall: %{
+      #       type: "custom_query",
+      #       query: %{
+      #         "bool" => %{
+      #           "must" => [
+      #             %{"match" => %{"keyword" => "washer"}},
+      #             %{"range" => %{"year" => %{"gte" => 1900, "lte" => 1950}}}
+      #           ]
+      #         }
+      #       }
+      #     },
+      #     slots: ["slot1", "slot2"],
+      #     user_id: "user123",
+      #     session_id: "session456"
+      #   },
+      #   "recall with category expression" => %{
+      #     type: "gsp",
+      #     objective: "reach",
+      #     recall: %{
+      #       type: "category",
+      #       expr: %{or: ["iphone", "android"]}
+      #     },
+      #     slots: ["slot1", "slot2"],
+      #     user_id: "user123",
+      #     session_id: "session456"
+      #   }
+      # },
+      required: [:type, :objective, :recall, :slots],
+      additionalProperties: false
+    })
+  end
+end

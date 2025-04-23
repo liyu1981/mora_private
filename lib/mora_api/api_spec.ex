@@ -1,4 +1,5 @@
 defmodule MoraApi.ApiSpec do
+  alias MoraApi.Schemas.AndOrExpression
   alias OpenApiSpex.{OpenApi, Info, Server, Paths, Components, SecurityScheme}
 
   def spec do
@@ -12,7 +13,8 @@ defmodule MoraApi.ApiSpec do
       ],
       paths: Paths.from_router(MoraApi.Router),
       components: %Components{
-        securitySchemes: %{"authorization" => %SecurityScheme{type: "http", scheme: "bearer"}}
+        securitySchemes: %{"authorization" => %SecurityScheme{type: "http", scheme: "bearer"}},
+        schemas: %{} |> Map.merge(MoraApi.Schemas.all_components())
       },
       security: [%{"authorization" => []}]
     }

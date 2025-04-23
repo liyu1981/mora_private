@@ -5,7 +5,7 @@ defmodule MoraApi.Controllers.Event do
   alias Mora.ChRepo
   alias Mora.Db.Ch.SignalCxr
   alias Mora.Db.Ch.SignalCxrType
-  alias MoraApi.Schemas
+  alias MoraApi.Controllers.EventSchemas
 
   require Logger
 
@@ -38,9 +38,9 @@ defmodule MoraApi.Controllers.Event do
       context: [in: :query, type: :object]
     ],
     request_body: {
-      "Optional body",
+      "Optional event body. Values provided here will merged with query parameters.",
       "application/json",
-      Schemas.EventParams
+      EventSchemas.EventBody
     },
     responses: [
       ok: {
