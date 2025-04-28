@@ -6,6 +6,7 @@ defmodule MoraApi.Controllers.Event do
   alias Mora.ChRepo.SignalCxr
   alias Mora.ChRepo.SignalCxrType
   alias MoraApi.Controllers.EventSchemas
+  alias MoraApi.Common.ApiUtil
 
   require Logger
 
@@ -48,7 +49,7 @@ defmodule MoraApi.Controllers.Event do
     ]
 
   def index(%Plug.Conn{body_params: body, query_params: query} = conn, _params) do
-    [adp_id, source_id] = try_get_params(conn, [:mora_adp_id, :mora_source_id])
+    [adp_id, source_id] = ApiUtil.try_get_auth_params(conn, [:mora_adp_id, :mora_source_id])
 
     params =
       Map.merge(body, query)
@@ -96,9 +97,5 @@ defmodule MoraApi.Controllers.Event do
     conn
     |> put_resp_content_type("image/png")
     |> send_resp(200, pixel_png)
-  end
-
-  defp try_get_params(%{assigns: assigns} = _conn, keys) do
-    Enum.map(keys, fn key -> Map.fetch!(assigns, key) end)
   end
 end

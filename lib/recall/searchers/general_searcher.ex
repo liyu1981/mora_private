@@ -1,8 +1,8 @@
 defmodule Mora.Recall.Searchers.GeneralSearcher do
   require Logger
 
-  def search_ads(objective, query, slots) do
-    final_query = build_final_query(objective, query, slots)
+  def search_ads(adp_id, objective, query, slots) do
+    final_query = build_final_query(adp_id, objective, query, slots)
 
     case Snap.Search.search(Mora.OpenSearch, Mora.OpenSearch.general_ads_index(), final_query) do
       {:ok, results} ->
@@ -17,17 +17,22 @@ defmodule Mora.Recall.Searchers.GeneralSearcher do
     end
   end
 
-  def build_final_query(objective, query, slots) do
+  def build_final_query(adp_id, objective, query, slots) do
     %{
       "query" => %{
         "bool" => %{
           "must" =>
             ([]
+             |> build_adp_term_query(adp_id)
              |> build_objective_term_query(objective)
              |> build_slots_term_query(slots)) ++ query
         }
       }
     }
+  end
+
+  def build_adp_term_query(qlist, adp_id) do
+    qlist ++ [%{"term" => %{"adp_id" => adp_id}}]
   end
 
   def build_objective_term_query(qlist, objective) do
