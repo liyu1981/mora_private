@@ -80,7 +80,7 @@ defmodule MoraApi.Controllers.Event do
       |> put_status(:bad_request)
       |> json(%{error: e.message})
 
-    e ->
+    _e ->
       conn
       |> put_status(:bad_request)
       |> json(%{error: "unknown error"})

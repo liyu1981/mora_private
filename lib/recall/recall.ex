@@ -23,6 +23,7 @@ defmodule Mora.Recall do
   end
 
   def recall_ads(
+        adp_id,
         %{
           type: _,
           objective: objective,
@@ -35,7 +36,7 @@ defmodule Mora.Recall do
       ) do
     ads_recalled =
       Searchers.GeneralSearcher.search_ads(objective, recall_query, slots)
-      |> Filters.AudienceFilter.filter(user_id, session_id)
+      |> Filters.AudienceFilter.filter(adp_id, user_id, session_id)
 
     req |> Map.put(:ads_recalled, ads_recalled)
   end

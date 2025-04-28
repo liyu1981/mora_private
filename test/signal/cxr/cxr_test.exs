@@ -11,7 +11,6 @@ defmodule Mora.Signal.CxrTest do
   @id1 "CgImZdncxoVV_oyt8HjDq"
   @id2 "CdO_hvDqURrghhE2-1MXv"
   @id3 "nyJIJs-CIxNB5YE5jaXKZ"
-  @id4 "bo5nqykmXdYz3QGCHur3f"
   @pixel_id "pixel1"
 
   use Mora.ClickhouseTestHelper, table_name: "signal_cxr"
@@ -33,7 +32,7 @@ defmodule Mora.Signal.CxrTest do
       }
     }
 
-    r = Cxr.add_event(cxr_test_pid, event)
+    Cxr.add_event(cxr_test_pid, event)
 
     event = Mora.ChRepo.get_by(SignalCxr, adp_id: @id2, target_id: @id3)
 

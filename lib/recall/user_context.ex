@@ -2,11 +2,11 @@ defmodule Mora.Recall.UserContext do
   alias Mora.Common.Expression
 
   defmodule ContextQuery do
-    def query_user_data(adp_id, user_id, attrs) do
+    def query_user_data(_adp_id, _user_id, _attrs) do
       {:ok, %{}}
     end
 
-    def query_session_data(adp_id, session_id, attrs) do
+    def query_session_data(_adp_id, _session_id, _attrs) do
       {:ok, %{}}
     end
   end
