@@ -59,6 +59,17 @@ defmodule Mora.Redix do
     end
   end
 
+  def set_json(key, value) do
+    command(["SET", key, Jason.encode!(value)])
+  end
+
+  def get_json(key) do
+    case command(["GET", key]) do
+      {:ok, nil} -> {:error, "not found"}
+      {:ok, s} -> {:ok, Jason.decode!(s)}
+    end
+  end
+
   # Implementation
 
   def start_link(_args) do

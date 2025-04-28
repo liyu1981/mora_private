@@ -1,8 +1,35 @@
 defmodule Mora.APITestHelper do
   defmacro __using__(opts) do
-    quote bind_quoted: [token: Keyword.get(opts, :token, "just_for_test")] do
+    quote bind_quoted: [opts: opts] do
       setup %{conn: conn} do
-        conn = put_req_header(conn, "authorization", "Bearer #{unquote(token)}")
+        token =
+          cond do
+            Keyword.has_key?(unquote(opts), :token) ->
+              unquote(opts)[:token]
+
+            Keyword.has_key?(unquote(opts), :adp_id) and
+                Keyword.has_key?(unquote(opts), :source_id) ->
+              if Keyword.has_key?(unquote(opts), :type) and
+                   Keyword.get(unquote(opts), :type) == "dev" do
+                Mora.Common.Token.build_dev_token(%{
+                  adp_id: unquote(opts)[:adp_id],
+                  source_id: unquote(opts)[:source_id]
+                })
+              else
+                Mora.Common.Token.build_test_token(%{
+                  adp_id: unquote(opts)[:adp_id],
+                  source_id: unquote(opts)[:source_id]
+                })
+              end
+
+            true ->
+              Mora.Common.Token.build_test_token(%{
+                adp_id: "adp1",
+                source_id: "pixel1"
+              })
+          end
+
+        conn = put_req_header(conn, "authorization", "Bearer #{token}")
         {:ok, conn: conn}
       end
     end

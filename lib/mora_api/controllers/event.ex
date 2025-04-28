@@ -3,8 +3,8 @@ defmodule MoraApi.Controllers.Event do
   use OpenApiSpex.ControllerSpecs
 
   alias Mora.ChRepo
-  alias Mora.Db.Ch.SignalCxr
-  alias Mora.Db.Ch.SignalCxrType
+  alias Mora.ChRepo.SignalCxr
+  alias Mora.ChRepo.SignalCxrType
   alias MoraApi.Controllers.EventSchemas
 
   require Logger
@@ -14,12 +14,6 @@ defmodule MoraApi.Controllers.Event do
   operation :index,
     summary: "Event API, a.k.a., pixel",
     parameters: [
-      id: [
-        in: :query,
-        type: :string,
-        description: "id of this pixel",
-        example: "CgImZdncxoVV_oyt8HjDq"
-      ],
       target_id: [
         in: :query,
         type: :string,
@@ -54,28 +48,42 @@ defmodule MoraApi.Controllers.Event do
     ]
 
   def index(%Plug.Conn{body_params: body, query_params: query} = conn, _params) do
-    params = Map.merge(body, query)
+    [adp_id, source_id] = try_get_params(conn, [:mora_adp_id, :mora_source_id])
+
+    params =
+      Map.merge(body, query)
+      |> Map.merge(%{"adp_id" => adp_id, "source_id" => source_id})
+
     changeset = SignalCxr.changeset(%SignalCxr{}, params)
 
-    if changeset.valid? do
-      case ChRepo.insert(changeset) do
-        {:ok, _record} ->
-          resp_pixel_png(conn)
+    if not changeset.valid? do
+      raise ArgumentError, "Invalid input: #{inspect(changeset.errors)}"
+    end
 
-        {:error, reason} ->
-          Logger.error("Database insert error: #{inspect(reason)}")
+    case ChRepo.insert(changeset) do
+      {:ok, _record} ->
+        resp_pixel_png(conn)
 
-          conn
-          |> put_status(:internal_server_error)
-          |> json(%{error: "Internal server error"})
-      end
-    else
-      Logger.warning("Validation failed: #{inspect(changeset.errors)}")
+      {:error, reason} ->
+        Logger.error("Database insert error: #{inspect(reason)}")
 
+        conn
+        |> put_status(:internal_server_error)
+        |> json(%{error: "Internal server error"})
+    end
+  rescue
+    e in KeyError ->
+      conn |> put_status(:bad_request) |> json(%{error: "Auth error #{e.message}"})
+
+    e in ArgumentError ->
       conn
       |> put_status(:bad_request)
-      |> json(%{error: "Invalid input", details: "#{inspect(changeset.errors)}"})
-    end
+      |> json(%{error: e.message})
+
+    e ->
+      conn
+      |> put_status(:bad_request)
+      |> json(%{error: "unknown error"})
   end
 
   defp resp_pixel_png(conn) do
@@ -88,5 +96,9 @@ defmodule MoraApi.Controllers.Event do
     conn
     |> put_resp_content_type("image/png")
     |> send_resp(200, pixel_png)
+  end
+
+  defp try_get_params(%{assigns: assigns} = _conn, keys) do
+    Enum.map(keys, fn key -> Map.fetch!(assigns, key) end)
   end
 end

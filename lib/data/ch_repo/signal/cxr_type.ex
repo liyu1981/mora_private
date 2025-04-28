@@ -1,4 +1,4 @@
-defmodule Mora.Db.Ch.SignalCxrType do
+defmodule Mora.ChRepo.SignalCxrType do
   @type_map %{
     impression: 0,
     click: 1,

@@ -7,6 +7,16 @@ import Config
 # any compile-time configuration in here, as it won't be applied.
 # The block below contains prod specific runtime configuration.
 
+if config_env() == :prod do
+  config :mora, Mora.Vault,
+    ciphers: [
+      default: {
+        Cloak.Ciphers.AES.GCM,
+        tag: "AES.GCM.V1", key: System.fetch_env!("ENCRYPTION_KEY")
+      }
+    ]
+end
+
 # ## Using releases
 #
 # If you use `mix release`, you need to explicitly enable the server

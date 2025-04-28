@@ -17,20 +17,18 @@ defmodule Mora.Recall.Filters.AudienceFilter do
   end
 
   def qualify_one(%{target_spec: target_spec} = ad, user_id, session_id) do
-    user_context = UserContext.gen_context(:audience_filter, user_id, session_id)
+    user_context = UserContext.gen_context(:audience_filter, user_id, session_id, target_spec)
 
-    try do
-      if Expression.eval(target_spec, user_context) do
-        ad
-      else
-        nil
-      end
-    rescue
-      e in ArgumentError ->
-        # Log or handle specific error
-        Logger.warning("Expression eval failed for ad #{inspect(ad)}: #{Exception.message(e)}")
-        nil
+    if Expression.eval(target_spec, user_context) do
+      ad
+    else
+      nil
     end
+  rescue
+    e in ArgumentError ->
+      # Log or handle specific error
+      Logger.warning("Expression eval failed for ad #{inspect(ad)}: #{Exception.message(e)}")
+      nil
   end
 
   def qualify_one(_ad, _user_id, _session_id) do

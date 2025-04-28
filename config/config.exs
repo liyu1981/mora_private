@@ -111,6 +111,15 @@ config :mora, Mora.OpenSearch,
   username: "admin",
   password: "admin"
 
+# configure Cloak, only for dev/test, see runtime.exs for overrides
+config :mora, Mora.Vault,
+  ciphers: [
+    default: {
+      Cloak.Ciphers.AES.GCM,
+      tag: "AES.GCM.V1", key: "encryption_key must be 32 bytes!"
+    }
+  ]
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"

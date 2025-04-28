@@ -10,6 +10,7 @@ defmodule Mora.ChRepo.Migrations.CreateSignalTable do
         order_by: "tuple()"
       ]) do
       add :id, :string, null: false
+      add :adp_id, :string, null: false
       add :target_id, :string, null: false
       add :type, :"Int32", null: false
       add :timestamp, :"DateTime64(3)", null: false

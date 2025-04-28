@@ -8,19 +8,24 @@ defmodule Mora.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      # needed by general encrypt/decrypt functions, like Token
+      Mora.Vault,
+      {Registry, keys: :unique, name: Mora.Registry},
+
+      # Now Mora related
       Mora.Redix,
       Mora.Repo,
       Mora.ChRepo,
+      {Mora.Auction.AuctionServer, [name: Mora.Auction.AuctionServer]},
+      {Mora.Signal.Cxr.CxrServer, [name: Mora.Signal.Cxr.CxrServer]},
+      {Mora.OpenSearch, []},
+
+      # Phoenix related
       {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Mora.PubSub},
 
-      # Start the AuctionEngine server
-      {Mora.Auction.AuctionServer, [name: Mora.Auction.AuctionServer]},
-      {Mora.Signal.Cxr.CxrServer, [name: Mora.Signal.Cxr.CxrServer]},
-
       # Start the Finch HTTP client for sending emails
       {Finch, name: Mora.Finch},
-      {Mora.OpenSearch, []},
       MoraWeb.Telemetry,
       # Start a worker by calling: Mora.Worker.start_link(arg)
       # {Mora.Worker, arg},

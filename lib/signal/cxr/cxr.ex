@@ -5,31 +5,33 @@ defmodule Mora.Signal.Cxr do
   require Logger
 
   alias Mora.ChRepo
-  alias Mora.Db.Ch.SignalCxr
-  alias Mora.Db.Ch.SignalCxrType
+  alias Mora.ChRepo.SignalCxr
+  alias Mora.ChRepo.SignalCxrType
+
+  import Mora.Common.Util
 
   # public API
 
   def add_event(
-        p,
+        p \\ __MODULE__,
         %{
           "type" => _type,
-          "payload" => %{"id" => _id, "timestamp" => _ts, "context" => _ctx}
+          "payload" => %{"target_id" => _id, "adp_id" => _, "timestamp" => _ts, "context" => _ctx}
         } = event
       ) do
-    GenServer.cast(p, {:add, event})
+    GenServer.call(p, {:add, event})
   end
 
-  def get_ctr(p, id) do
-    GenServer.call(p, {:get_ctr, id})
+  def get_ctr(p \\ __MODULE__, adp_id, target_id) do
+    GenServer.call(p, {:get_ctr, adp_id, target_id})
   end
 
-  def get_cvr(p, id) do
-    GenServer.call(p, {:get_cvr, id})
+  def get_cvr(p \\ __MODULE__, adp_id, target_id) do
+    GenServer.call(p, {:get_cvr, adp_id, target_id})
   end
 
-  def start_link(opts) do
-    GenServer.start_link(__MODULE__, opts)
+  def start_link(opts \\ []) do
+    GenServer.start_link(__MODULE__, handle_name_properly(opts))
   end
 
   # callback implementation
@@ -40,51 +42,61 @@ defmodule Mora.Signal.Cxr do
   end
 
   @impl true
-  def handle_cast(
+  def handle_call(
         {:add,
          %{
            "type" => type,
-           "payload" => %{"id" => id, "timestamp" => ts, "context" => ctx}
+           "payload" => %{
+             "source_id" => source_id,
+             "adp_id" => adp_id,
+             "target_id" => target_id,
+             "timestamp" => ts,
+             "context" => ctx
+           }
          } = _event},
+        _from,
         state
       ) do
     t = SignalCxrType.to_int(type)
 
-    add(
-      %{}
-      |> Map.put(:id, Nanoid.generate())
-      |> Map.put(:target_id, id)
-      |> Map.put(:type, t)
-      |> Map.put(:timestamp, ts)
-      |> Map.put(:context, ctx)
-    )
+    {:ok, r} =
+      add_impl(
+        %{}
+        |> Map.put(:id, Nanoid.generate())
+        |> Map.put(:source_id, source_id)
+        |> Map.put(:adp_id, adp_id)
+        |> Map.put(:target_id, target_id)
+        |> Map.put(:type, t)
+        |> Map.put(:timestamp, ts)
+        |> Map.put(:context, ctx)
+      )
 
-    {:noreply, state}
+    {:reply, r.id, state}
   rescue
     KeyError ->
       Logger.error("KeyError: #{inspect(type)}")
-      {:noreply, state}
+      {:reply, {:error, "KeyError: #{inspect(type)}"}, state}
   end
 
   @impl true
-  def handle_call({:get_ctr, id}, _from, state) do
-    {:reply, get_ctr(id), state}
+  def handle_call({:get_ctr, adp_id, target_id}, _from, state) do
+    {:reply, get_ctr_impl(adp_id, target_id), state}
   end
 
   @impl true
-  def handle_call({:get_cvr, id}, _from, state) do
-    {:reply, get_cvr(id), state}
+  def handle_call({:get_cvr, adp_id, target_id}, _from, state) do
+    {:reply, get_cvr_impl(adp_id, target_id), state}
   end
 
   # private functions
 
-  def add(attrs) do
+  defp add_impl(attrs) do
     changeset = SignalCxr.changeset(%SignalCxr{}, attrs)
     ChRepo.insert(changeset)
   end
 
-  def get_ctr(id) do
-    case count_events(id) do
+  defp get_ctr_impl(adp_id, target_id) do
+    case count_events(adp_id, target_id) do
       [] ->
         {:not_found, 0.0}
 
@@ -93,8 +105,8 @@ defmodule Mora.Signal.Cxr do
     end
   end
 
-  def get_cvr(id) do
-    case count_events(id) do
+  defp get_cvr_impl(adp_id, target_id) do
+    case count_events(adp_id, target_id) do
       [] ->
         {:not_found, 0.0}
 
@@ -103,17 +115,17 @@ defmodule Mora.Signal.Cxr do
     end
   end
 
-  def count_events(id) do
+  defp count_events(adp_id, target_id) do
     query =
       from s in SignalCxr,
-        where: s.target_id == ^id,
+        where: s.target_id == ^target_id and s.adp_id == ^adp_id,
         group_by: s.type,
         select: {s.type, count(s.id)}
 
     ChRepo.all(query)
   end
 
-  def calculate_ctr(rows) do
+  defp calculate_ctr(rows) do
     impression_count =
       Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:impression) end)
 
@@ -126,7 +138,7 @@ defmodule Mora.Signal.Cxr do
     end
   end
 
-  def calculate_cvr(rows, :action) do
+  defp calculate_cvr(rows, :action) do
     click_count =
       Enum.count(rows, fn {type, _} -> type == SignalCxrType.to_int(:click) end)
 

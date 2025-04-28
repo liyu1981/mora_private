@@ -1,9 +1,11 @@
-defmodule Mora.Db.Ch.SignalCxr do
+defmodule Mora.ChRepo.SignalCxr do
   use Ecto.Schema
   import Ecto.Changeset
 
   @primary_key {:id, :string, autogenerate: false}
   schema "signal_cxr" do
+    field :adp_id, :string
+    field :source_id, :string
     field :target_id, :string
     field :type, Ch, type: "Int32"
     field :timestamp, Ch, type: "DateTime64(3)"
@@ -38,7 +40,16 @@ defmodule Mora.Db.Ch.SignalCxr do
       end
 
     signal_cxr
-    |> cast(attrs, [:id, :target_id, :type, :timestamp, :user_id, :session_id, :context])
-    |> validate_required([:id, :target_id, :type, :timestamp])
+    |> cast(attrs, [
+      :adp_id,
+      :source_id,
+      :target_id,
+      :type,
+      :timestamp,
+      :user_id,
+      :session_id,
+      :context
+    ])
+    |> validate_required([:adp_id, :source_id, :target_id, :type, :timestamp])
   end
 end

@@ -3,6 +3,8 @@ defmodule Mora.Signal.Cxr.CxrServer do
 
   alias Mora.Signal.Cxr
 
+  import Mora.Common.Util
+
   require Logger
 
   # public API
@@ -10,34 +12,40 @@ defmodule Mora.Signal.Cxr.CxrServer do
   def add_event(
         %{
           "type" => _type,
-          "payload" => %{"id" => _id, "timestamp" => _ts, "context" => _ctx}
+          "payload" => %{
+            "adp_id" => _,
+            "source_id" => _,
+            "target_id" => _id,
+            "timestamp" => _ts,
+            "context" => _ctx
+          }
         } = event
       ) do
     :poolboy.transaction(:signal_cxr_server_pool, fn pid ->
-      GenServer.cast(pid, {:add, event})
+      GenServer.call(pid, {:add, event})
     end)
   end
 
-  def get_ctr(id) do
+  def get_ctr(adp_id, target_id) do
     :poolboy.transaction(:signal_cxr_server_pool, fn pid ->
-      GenServer.call(pid, {:get_ctr, id})
+      GenServer.call(pid, {:get_ctr, adp_id, target_id})
     end)
   end
 
-  def get_cvr(id) do
+  def get_cvr(adp_id, target_id) do
     :poolboy.transaction(:signal_cxr_server_pool, fn pid ->
-      GenServer.call(pid, {:get_cvr, id})
+      GenServer.call(pid, {:get_cvr, adp_id, target_id})
     end)
   end
 
-  def start_link(_) do
-    GenServer.start_link(__MODULE__, :ok, name: __MODULE__)
+  def start_link(opts \\ []) do
+    GenServer.start_link(__MODULE__, handle_name_properly(opts))
   end
 
   # callback implementation
 
   @impl true
-  def init(:ok) do
+  def init(_) do
     pool_size = Application.get_env(:mora, __MODULE__)[:pool_size]
     max_overflow = Application.get_env(:mora, __MODULE__)[:max_overflow]
 

@@ -8,7 +8,6 @@ defmodule MoraApi.Controllers.EventSchemas do
       description: "params passed to event API by POST",
       type: :object,
       properties: %{
-        id: %Schema{type: :string},
         target_id: %Schema{type: :string},
         type: %Schema{type: :integer},
         timestamp: %Schema{type: :string, format: :"date-time"},
@@ -17,7 +16,6 @@ defmodule MoraApi.Controllers.EventSchemas do
         context: %Schema{type: :object}
       },
       example: %{
-        "id" => "CdO_hvDqURrghhE2-1MXv",
         "target_id" => "CgImZdncxoVV_oyt8HjDq",
         "type" => 0,
         "timestamp" => "2023-10-01T12:00:00Z",
