@@ -13,7 +13,11 @@ defmodule MoraApi.ApiSpec do
       paths: Paths.from_router(MoraApi.Router),
       components: %Components{
         securitySchemes: %{"authorization" => %SecurityScheme{type: "http", scheme: "bearer"}},
-        schemas: %{} |> Map.merge(MoraApi.Schemas.all_components())
+        schemas:
+          %{}
+          |> Map.merge(MoraApi.Schemas.all_components())
+          |> Map.merge(MoraApi.Controllers.EventSchemas.all_components())
+          |> Map.merge(MoraApi.Controllers.AuctionSchemas.all_components())
       },
       security: [%{"authorization" => []}]
     }

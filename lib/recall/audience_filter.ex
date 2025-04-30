@@ -1,7 +1,7 @@
-defmodule Mora.Recall.Filters.AudienceFilter do
+defmodule Mora.Recall.AudienceFilter do
   alias Mora.Common.Expression
 
-  alias Mora.Recall.UserContext
+  alias Mora.Recall.AudienceUserContext
 
   require Logger
 
@@ -18,7 +18,7 @@ defmodule Mora.Recall.Filters.AudienceFilter do
 
   def qualify_one(%{target_spec: target_spec} = ad, adp_id, user_id, session_id) do
     user_context =
-      UserContext.gen_context(:audience_filter, adp_id, user_id, session_id, target_spec)
+      AudienceUserContext.gen_context(:audience_filter, adp_id, user_id, session_id, target_spec)
 
     if Expression.eval(target_spec, user_context) do
       ad

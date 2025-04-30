@@ -1,4 +1,4 @@
-defmodule Mora.Common.Token do
+defmodule MoraApi.Common.ApiToken do
   alias JSON.DecodeError
 
   def validate_token(token) do

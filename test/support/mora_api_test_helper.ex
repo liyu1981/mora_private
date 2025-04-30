@@ -11,19 +11,19 @@ defmodule Mora.APITestHelper do
                 Keyword.has_key?(unquote(opts), :source_id) ->
               if Keyword.has_key?(unquote(opts), :type) and
                    Keyword.get(unquote(opts), :type) == "dev" do
-                Mora.Common.Token.build_dev_token(%{
+                MoraApi.Common.ApiToken.build_dev_token(%{
                   adp_id: unquote(opts)[:adp_id],
                   source_id: unquote(opts)[:source_id]
                 })
               else
-                Mora.Common.Token.build_test_token(%{
+                MoraApi.Common.ApiToken.build_test_token(%{
                   adp_id: unquote(opts)[:adp_id],
                   source_id: unquote(opts)[:source_id]
                 })
               end
 
             true ->
-              Mora.Common.Token.build_test_token(%{
+              MoraApi.Common.ApiToken.build_test_token(%{
                 adp_id: "adp1",
                 source_id: "pixel1"
               })

@@ -1,7 +1,7 @@
 defmodule MoraApi.Plugs.Auth do
   import Plug.Conn
 
-  alias Mora.Common.Token
+  alias MoraApi.Common.ApiToken
 
   def init(opts), do: opts
 
@@ -9,7 +9,7 @@ defmodule MoraApi.Plugs.Auth do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token] ->
         # TODO: add more validation logic here, e.g., checking if token is valid
-        case Token.validate_token(token) do
+        case ApiToken.validate_token(token) do
           {:ok, %{"adp_id" => adp_id, "source_id" => source_id}} ->
             conn
             |> assign(:bearer_token, token)

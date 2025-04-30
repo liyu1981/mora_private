@@ -1,0 +1,95 @@
+defmodule MoraApi.Controllers.AuctionTest do
+  use MoraApi.ConnCase
+
+  @adp_id "adp1"
+
+  use Mora.APITestHelper, adp_id: @adp_id, source_id: "auction_api_test"
+
+  import Mock
+  import ExUnit.CaptureLog
+
+  test "auction by all mock data", %{conn: conn} do
+    log =
+      capture_log(fn ->
+        conn =
+          conn
+          |> post(
+            "/api/auction",
+            %{
+              # no auction type, should be the default value: "gsp"
+              objective: "reach",
+              recall: %{
+                type: "keyword",
+                expr: "iphone"
+              },
+              slots: ["slots1"],
+              user_id: "user123",
+              session_id: "session456"
+            }
+          )
+
+        IO.puts(Jason.encode!(Jason.decode!(conn.resp_body), pretty: true))
+      end)
+
+    IO.puts(log)
+  end
+
+  test "edge case: invalid auction type", %{conn: conn} do
+    conn =
+      conn
+      |> post(
+        "/api/auction",
+        %{
+          auction_type: "not_gsp",
+          objective: "reach",
+          recall: %{
+            type: "keyword",
+            expr: "iphone"
+          },
+          slots: ["slots1"],
+          user_id: "user123",
+          session_id: "session456"
+        }
+      )
+
+    assert response(conn, 400) ==
+             "{\"error\":{\"path\":[\"auction_type\"],\"reason\":\"invalid_enum\",\"value\":\"not_gsp\"}}"
+  end
+
+  test "edge case: invalid general ads index", %{conn: conn} do
+    with_mock(Mora.OpenSearch, [:passthrough], general_ads_index: fn -> "index_not_exist" end) do
+      log =
+        capture_log(fn ->
+          conn =
+            conn
+            |> put_req_header("content-type", "application/json")
+            |> post(
+              "/api/auction",
+              %{
+                # no auction type, should be the default value: "gsp"
+                objective: "reach",
+                recall: %{
+                  type: "keyword",
+                  expr: "iphone"
+                },
+                slots: ["slots1"],
+                user_id: "user123",
+                session_id: "session456"
+              }
+            )
+
+          robj = Jason.decode!(response(conn, 200))
+          assert robj["ads_recalled"] == []
+          assert robj["ads_biddings"] == []
+
+          assert robj["recall_query"] == %{
+                   "bool" => %{"must" => [%{"match" => %{"keywords" => "iphone"}}]}
+                 }
+
+          assert robj["auction_results"]["winning_bids"] == []
+        end)
+
+      assert log =~ "no such index [index_not_exist]"
+    end
+  end
+end

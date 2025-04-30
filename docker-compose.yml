@@ -29,6 +29,8 @@ services:
       - 6379:6379
     volumes:
       - redis-data:/data
+    # TODO: one day will need to address cluster mode for production
+    command: ["redis-server", "--cluster-enabled", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
       interval: 5s
@@ -78,7 +80,7 @@ services:
       - bootstrap.system_call_filter=false
       - cluster.name=opensearch-cluster
       - discovery.type=single-node
-      - node.name=opensearch-node
+      - node.name=moar-dev-opensearch-node
       - "DISABLE_INSTALL_DEMO_CONFIG=true"
       - "DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true"
       - "DISABLE_SECURITY_PLUGIN=true"

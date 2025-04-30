@@ -1,13 +1,13 @@
-defmodule Mora.Recall.Filters.AudienceFilterTest do
+defmodule Mora.Recall.AudienceFilterTest do
   use ExUnit.Case, async: true
 
-  alias Mora.Recall.Filters.AudienceFilter
+  alias Mora.Recall.AudienceFilter
 
   import Mock
   import ExUnit.CaptureLog
 
   test "normal cases" do
-    with_mock(Mora.Recall.UserContext, [:passthrough],
+    with_mock(Mora.Recall.AudienceUserContext, [:passthrough],
       gen_context: fn :audience_filter, _, _, _, _ ->
         %{
           "male" => fn -> true end,
@@ -26,7 +26,7 @@ defmodule Mora.Recall.Filters.AudienceFilterTest do
   test "edge cases" do
     assert [] == AudienceFilter.filter([], "adp1", "uid1", "sid1")
 
-    with_mock(Mora.Recall.UserContext, [:passthrough],
+    with_mock(Mora.Recall.AudienceUserContext, [:passthrough],
       gen_context: fn :audience_filter, _, _, _, _ -> %{} end
     ) do
       log =

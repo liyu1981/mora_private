@@ -1,9 +1,21 @@
-defmodule Mora.Recall.UserContext do
+defmodule Mora.Recall.AudienceUserContext do
   alias Mora.Common.Expression
 
   defmodule ContextQuery do
-    def query_user_data(_adp_id, _user_id, _attrs) do
-      {:ok, %{}}
+    alias Mora.Repo
+    alias Mora.Repo.AdUser
+    import Ecto.Query
+
+    def query_user_data(adp_id, user_id, attrs) do
+      q =
+        from u in AdUser,
+          where: u.adp_id == ^adp_id and u.user_id == ^user_id,
+          select: map(u, ^attrs)
+
+      case Repo.one(q) do
+        nil -> %{}
+        result -> result
+      end
     end
 
     def query_session_data(_adp_id, _session_id, _attrs) do

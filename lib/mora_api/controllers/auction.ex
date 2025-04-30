@@ -9,6 +9,10 @@ defmodule MoraApi.Controllers.Auction do
   alias MoraApi.Common.ApiUtil
   alias MoraApi.Controllers.AuctionSchemas
 
+  require Logger
+
+  plug OpenApiSpex.Plug.CastAndValidate, render_error: MoraApi.RenderError
+
   tags(["auction"])
 
   operation :index,
@@ -26,20 +30,41 @@ defmodule MoraApi.Controllers.Auction do
       }
     ]
 
-  def index(%Plug.Conn{body_params: body_params} = conn, _params) do
+  def index(
+        %Plug.Conn{body_params: body_params} =
+          conn,
+        _params
+      ) do
     # TODO: fill this place with real impl
+
     [adp_id] = ApiUtil.try_get_auth_params(conn, [:mora_adp_id])
 
-    results =
-      Mora.Recall.recall_ads(adp_id, body_params)
+    init_pipeline =
+      Map.from_struct(body_params)
+      |> Map.put(:id, Nanoid.generate())
+      |> Map.put(:adp_id, adp_id)
+      |> Map.put_new(:auction_type, "gsp")
+
+    pipeline =
+      init_pipeline
+      |> Mora.Recall.recall_ads()
       |> Mora.Bidding.place_bids()
       |> Mora.Auction.do_auction()
 
     conn
     |> put_status(:ok)
-    |> json(results)
+    |> json(pipeline)
   rescue
     e in KeyError ->
+      Logger.error("Key Error: #{Exception.format(:error, e, __STACKTRACE__)}")
+
       conn |> put_status(:bad_request) |> json(%{error: "Auth error #{e.message}"})
+
+    e ->
+      Logger.error("Auction error: #{Exception.format(:error, e, __STACKTRACE__)}")
+
+      conn
+      |> put_status(:internal_server_error)
+      |> json(%{error: "Internal server error"})
   end
 end

@@ -1,6 +1,6 @@
-defmodule Mora.Recall.Searchers.GeneralSearcherTest do
+defmodule Mora.Recall.GeneralSearcherTest do
   use ExUnit.Case
-  alias Mora.Recall.Searchers.GeneralSearcher
+  alias Mora.Recall.GeneralSearcher
 
   import Mock
   import ExUnit.CaptureLog

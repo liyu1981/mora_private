@@ -9,7 +9,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
       description: "The params for which/how/what to return",
       type: :object,
       properties: %{
-        type: %Schema{type: :string, enum: ["gsp", "vcg"]},
+        auction_type: %Schema{type: :string, enum: ["gsp", "vcg"], default: "gsp"},
         objective: %Schema{type: :string, enum: ["reach", "conversion"]},
         recall: %Schema{
           oneOf: [
@@ -20,7 +20,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
                 type: %Schema{type: :string, enum: ["keyword"]},
                 expr: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
               },
-              required: [:type, :expression]
+              required: [:type, :expr]
             },
             %Schema{
               title: "CategoryRecall",
@@ -29,7 +29,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
                 type: %Schema{type: :string, enum: ["category"]},
                 expr: %Reference{"$ref": "#/components/schemas/GeneralExpression"}
               },
-              required: [:type, :expression]
+              required: [:type, :expr]
             },
             %Schema{
               title: "CustomQueryRecall",
@@ -50,7 +50,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
         session_id: %Schema{type: :string}
       },
       example: %{
-        type: "gsp",
+        auction_type: "gsp",
         objective: "reach",
         recall: %{
           type: "keyword",
@@ -104,8 +104,14 @@ defmodule MoraApi.Controllers.AuctionSchemas do
       #     session_id: "session456"
       #   }
       # },
-      required: [:type, :objective, :recall, :slots],
+      required: [:objective, :recall, :slots],
       additionalProperties: false
     })
+  end
+
+  def all_components do
+    %{
+      AuctionBody: AuctionBody
+    }
   end
 end

@@ -3,15 +3,15 @@ defmodule Mora.Auction do
   alias Mora.Auction.Algorithm.GSP
   alias Mora.Auction.Algorithm.VCG
 
-  def do_auction(%{ads_with_bidding: ads_with_bidding, auction_type: auction_type} = req) do
+  def do_auction(%{id: id, ads_biddings: ads_biddings, auction_type: auction_type} = pipeline) do
     results =
       case auction_type do
-        :gsp -> do_gsp_auction(%{bids: ads_with_bidding})
-        :vcg -> do_vcg_auction(%{bids: ads_with_bidding})
+        "gsp" -> do_gsp_auction(%{id: id, bids: ads_biddings})
+        "vcg" -> do_vcg_auction(%{id: id, bids: ads_biddings})
         _ -> raise ArgumentError, "wrong auction type #{auction_type}"
       end
 
-    req |> Map.put(:auction_results, results)
+    pipeline |> Map.put(:auction_results, results)
   end
 
   def do_gsp_auction(req) do

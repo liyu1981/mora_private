@@ -30,4 +30,10 @@ defmodule MoraApi.Controllers.EventSchemas do
       additionalProperties: false
     })
   end
+
+  def all_components do
+    %{
+      EventBody: EventBody
+    }
+  end
 end

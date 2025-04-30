@@ -1,4 +1,4 @@
-defmodule Mora.Recall.Searchers.GeneralSearcher do
+defmodule Mora.Recall.GeneralSearcher do
   require Logger
 
   def search_ads(adp_id, objective, query, slots) do
@@ -18,14 +18,23 @@ defmodule Mora.Recall.Searchers.GeneralSearcher do
   end
 
   def build_final_query(adp_id, objective, query, slots) do
+    must_clauses =
+      []
+      |> build_adp_term_query(adp_id)
+      |> build_objective_term_query(objective)
+      |> build_slots_term_query(slots)
+
+    must_clauses =
+      if is_list(query) do
+        must_clauses ++ query
+      else
+        must_clauses ++ [query]
+      end
+
     %{
       "query" => %{
         "bool" => %{
-          "must" =>
-            ([]
-             |> build_adp_term_query(adp_id)
-             |> build_objective_term_query(objective)
-             |> build_slots_term_query(slots)) ++ query
+          "must" => must_clauses
         }
       }
     }
