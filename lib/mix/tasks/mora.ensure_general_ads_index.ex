@@ -1,0 +1,27 @@
+defmodule Mix.Tasks.Mora.EnsureGeneralAdsIndex do
+  use Mix.Task
+
+  @shortdoc "Ensures that the OpenSearch general_ads index exists"
+
+  @moduledoc """
+  Mix task to ensure the OpenSearch index 'general_ads_index' is created if it doesn't exist.
+
+  Usage:
+      mix mora.ensure_general_ads_index
+  """
+
+  def run(_args) do
+    # Start the app to ensure dependencies (like Redix or Snap) are running
+    Mix.Task.run("app.start")
+
+    :ok = Mora.OpenSearch.ensure_general_ads_index()
+    IO.puts("✅ Ensured OpenSearch general_ads index exists!")
+  rescue
+    e ->
+      IO.puts(
+        "❌ Failed to ensure OpenSearch general_ads index:\n  #{Exception.format(:error, e, __STACKTRACE__)}"
+      )
+
+      System.halt(1)
+  end
+end

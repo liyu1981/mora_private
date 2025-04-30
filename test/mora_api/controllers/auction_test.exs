@@ -9,29 +9,34 @@ defmodule MoraApi.Controllers.AuctionTest do
   import ExUnit.CaptureLog
 
   test "auction by all mock data", %{conn: conn} do
-    log =
-      capture_log(fn ->
-        conn =
-          conn
-          |> post(
-            "/api/auction",
-            %{
-              # no auction type, should be the default value: "gsp"
-              objective: "reach",
-              recall: %{
-                type: "keyword",
-                expr: "iphone"
-              },
-              slots: ["slots1"],
-              user_id: "user123",
-              session_id: "session456"
-            }
-          )
+    with_mocks([
+      {Snap.Search, [:passthrough], search: fn _, _, _ -> {:ok, %{hits: []}} end},
+      {Mora.Recall.AudienceFilter, [:passthrough], qualify_one: fn ad, _, _, _ -> ad end}
+    ]) do
+      log =
+        capture_log(fn ->
+          conn =
+            conn
+            |> post(
+              "/api/auction",
+              %{
+                # no auction type, should be the default value: "gsp"
+                objective: "reach",
+                recall: %{
+                  type: "keyword",
+                  expr: "iphone"
+                },
+                slots: ["slots1"],
+                user_id: "user123",
+                session_id: "session456"
+              }
+            )
 
-        IO.puts(Jason.encode!(Jason.decode!(conn.resp_body), pretty: true))
-      end)
+          IO.puts(Jason.encode!(Jason.decode!(conn.resp_body), pretty: true))
+        end)
 
-    IO.puts(log)
+      IO.puts(log)
+    end
   end
 
   test "edge case: invalid auction type", %{conn: conn} do
