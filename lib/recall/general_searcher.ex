@@ -5,7 +5,7 @@ defmodule Mora.Recall.GeneralSearcher do
     final_query = build_final_query(adp_id, objective, query, slots)
 
     case Snap.Search.search(Mora.OpenSearch, Mora.OpenSearch.general_ads_index(), final_query) do
-      {:ok, results} ->
+      {:ok, %{hits: results}} ->
         results
 
       {:error, reason} ->
