@@ -6,6 +6,7 @@ defmodule Mora.Repo.AdPublisher do
   schema "ad_publisher" do
     field :name, :string
     field :description, :string
+    field :enabled, :boolean, default: true
 
     timestamps()
   end
@@ -13,8 +14,8 @@ defmodule Mora.Repo.AdPublisher do
   @doc false
   def changeset(ad_publisher, attrs) do
     ad_publisher
-    |> cast(attrs, [:adp_id, :name, :description])
-    |> validate_required([:adp_id])
+    |> cast(attrs, [:adp_id, :name, :description, :enabled])
+    |> validate_required([:adp_id, :enabled])
     |> unique_constraint(:adp_id)
   end
 end

@@ -1,0 +1,38 @@
+defmodule Mora.Repo.AdCreative do
+  use Ecto.Schema
+
+  import Ecto.Changeset
+
+  @primary_key {:ad_creative_id, :string, []}
+  schema "ad_creative" do
+    field :name, :string
+    field :status, Mora.Fields.Enums.ActiveStatus, default: :active
+    field :creative_spec, :map, default: %{}
+
+    belongs_to :publisher, Mora.AdPublisher,
+      references: :adp_id,
+      type: :string,
+      foreign_key: :adp_id
+
+    belongs_to :ad_account, Mora.AdAccount,
+      references: :ad_account_id,
+      type: :string,
+      foreign_key: :ad_account_id
+
+    timestamps()
+  end
+
+  def changeset(ad_creative, attrs) do
+    ad_creative
+    |> cast(attrs, [
+      :ad_creative_id,
+      :adp_id,
+      :ad_account_id,
+      :name,
+      :status,
+      :creative_spec
+    ])
+    |> validate_required([:ad_creative_id, :adp_id, :ad_account_id])
+    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
+  end
+end

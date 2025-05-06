@@ -1,0 +1,42 @@
+defmodule Mora.Repo.AdCampaign do
+  use Ecto.Schema
+
+  import Ecto.Changeset
+
+  @primary_key {:ad_campaign_id, :string, []}
+  schema "ad_campaign" do
+    field :name, :string
+    field :objective, :string
+    field :status, Mora.Fields.Enums.ActiveStatus, default: :active
+    field :placement, :map, default: %{}
+    field :audience_target, :map, default: %{}
+
+    belongs_to :publisher, Mora.AdPublisher,
+      references: :adp_id,
+      type: :string,
+      foreign_key: :adp_id
+
+    belongs_to :ad_account, Mora.AdAccount,
+      references: :ad_account_id,
+      type: :string,
+      foreign_key: :ad_account_id
+
+    timestamps()
+  end
+
+  def changeset(ad_campaign, attrs) do
+    ad_campaign
+    |> cast(attrs, [
+      :ad_campaign_id,
+      :adp_id,
+      :ad_account_id,
+      :name,
+      :objective,
+      :status,
+      :placement,
+      :audience_target
+    ])
+    |> validate_required([:ad_campaign_id, :adp_id, :ad_account_id])
+    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
+  end
+end
