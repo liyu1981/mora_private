@@ -1,59 +1,82 @@
 defmodule Mora.Recall.GeneralSearcher do
   require Logger
 
-  def search_ads(adp_id, objective, query, slots) do
-    final_query = build_final_query(adp_id, objective, query, slots)
+  alias Mora.Repo.AdAd
+  alias Mora.Recall.OpensearchSearcher
+  alias Mora.Recall.RuntimeParams
 
-    case Snap.Search.search(Mora.OpenSearch, Mora.OpenSearch.general_ads_index(), final_query) do
-      {:ok, %{hits: results}} ->
-        results
+  import Ecto.Query
+
+  def search_ads(adp_id, objective, query, slots) do
+    {:ok, batch_size} = RuntimeParams.get_recall_batch_size()
+
+    opensearch_scroll_fn = fn start ->
+      case OpensearchSearcher.search(adp_id, objective, query, slots, batch_size, start) do
+        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: results}}} ->
+          l = length(results)
+
+          if l == 0 do
+            {:ok, [], 0}
+          else
+            if l + start >= batch_size do
+              {:ok, results, 0}
+            else
+              {:ok, results, l + start}
+            end
+          end
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    end
+
+    fetch_search_results!(opensearch_scroll_fn, 0, [])
+  rescue
+    e in RuntimeError ->
+      Logger.error("Failed to search ads: #{e.message}")
+      []
+  end
+
+  def fetch_search_results(search_scroll_fn, cursor \\ 0, acc \\ []) do
+    case search_scroll_fn.(cursor) do
+      {:ok, [], _next_cursor} ->
+        Enum.reverse(acc)
+
+      {:ok, results, 0} ->
+        Enum.reverse(results ++ acc)
+
+      {:ok, results, next_cursor} ->
+        fetch_search_results(search_scroll_fn, next_cursor, results ++ acc)
 
       {:error, reason} ->
-        Logger.error("Failed to search ads: #{inspect(reason)}")
-        []
-
-      _ ->
-        []
+        {:error, reason}
     end
   end
 
-  def build_final_query(adp_id, objective, query, slots) do
-    must_clauses =
-      []
-      |> build_adp_term_query(adp_id)
-      |> build_objective_term_query(objective)
-      |> build_slots_term_query(slots)
+  def fetch_search_results!(search_scroll_fn, cursor \\ nil, acc \\ []) do
+    case fetch_search_results(search_scroll_fn, cursor, acc) do
+      {:error, reason} ->
+        raise RuntimeError, "Failed to search ads: #{inspect(reason)}"
 
-    must_clauses =
-      if is_list(query) do
-        must_clauses ++ query
-      else
-        must_clauses ++ [query]
-      end
-
-    %{
-      "query" => %{
-        "bool" => %{
-          "must" => must_clauses
-        }
-      }
-    }
+      results ->
+        results
+    end
   end
 
-  def build_adp_term_query(qlist, adp_id) do
-    qlist ++ [%{"term" => %{"adp_id" => adp_id}}]
-  end
+  def validate_activity(opensearch_results) do
+    ad_ids = Enum.map(opensearch_results, fn result -> result["_id"] end)
 
-  def build_objective_term_query(qlist, objective) do
-    qlist ++ [%{"term" => %{"objective" => objective}}]
-  end
+    q =
+      from a in AdAd,
+        where: a.ad_ad_id in ^ad_ids and a.status == :active,
+        select: a.ad_ad_id
 
-  def build_slots_term_query(qlist, []) do
-    qlist
-  end
+    active_ad_id_set = Mora.Repo.all(q) |> MapSet.new()
 
-  def build_slots_term_query(qlist, [slot | rest_slots]) do
-    (qlist ++ [%{"term" => %{"slots" => slot}}])
-    |> build_slots_term_query(rest_slots)
+    opensearch_results
+    |> Enum.filter(fn result ->
+      ad_id = result["_id"]
+      MapSet.member?(active_ad_id_set, ad_id)
+    end)
   end
 end

@@ -30,7 +30,7 @@ services:
     volumes:
       - redis-data:/data
     # TODO: one day will need to address cluster mode for production
-    command: ["redis-server", "--cluster-enabled", "no"]
+    command: ["redis-server", "--cluster-enabled", "no", "--replicaof", "no one"]
     healthcheck:
       test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
       interval: 5s
