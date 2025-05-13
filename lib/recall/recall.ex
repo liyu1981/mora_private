@@ -3,6 +3,8 @@ defmodule Mora.Recall do
   alias Mora.Recall.GeneralSearcher
   alias Mora.Recall.QueryBuilder
 
+  require Logger
+
   defmodule RecallImpl do
     def recall_ads_impl(
           %{
@@ -18,6 +20,8 @@ defmodule Mora.Recall do
       ads_recalled =
         GeneralSearcher.search_ads(adp_id, objective, recall_query, slots)
         |> AudienceFilter.filter(adp_id, user_id, session_id)
+
+      Logger.debug("Ads recalled: #{inspect(ads_recalled)}")
 
       pipeline
       |> Map.put(:ads_recalled, ads_recalled)

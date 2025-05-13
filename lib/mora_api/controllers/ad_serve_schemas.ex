@@ -1,11 +1,11 @@
-defmodule MoraApi.Controllers.AuctionSchemas do
+defmodule MoraApi.Controllers.AdServeSchemas do
   require OpenApiSpex
   alias OpenApiSpex.Schema
   alias OpenApiSpex.Reference
 
-  defmodule AuctionBody do
+  defmodule AdServeBody do
     OpenApiSpex.schema(%{
-      title: "AuctionBody",
+      title: "AdServeBody",
       description: "The params for which/how/what to return",
       type: :object,
       properties: %{
@@ -111,7 +111,7 @@ defmodule MoraApi.Controllers.AuctionSchemas do
 
   def all_components do
     %{
-      AuctionBody: AuctionBody
+      AdServeBody: AdServeBody
     }
   end
 end

@@ -17,7 +17,7 @@ defmodule MoraApi.ApiSpec do
           %{}
           |> Map.merge(MoraApi.Schemas.all_components())
           |> Map.merge(MoraApi.Controllers.EventSchemas.all_components())
-          |> Map.merge(MoraApi.Controllers.AuctionSchemas.all_components())
+          |> Map.merge(MoraApi.Controllers.AdServeSchemas.all_components())
       },
       security: [%{"authorization" => []}]
     }

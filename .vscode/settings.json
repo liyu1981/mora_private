@@ -1,7 +1,9 @@
 {
   "cSpell.words": [
     "ecpm",
-    "opensearch"
+    "opensearch",
+    "poolboy",
+    "Redix"
   ],
   "editor.fontFamily": "Comic Code, FiraCode Nerd Font Mono, FiraCode NF, DejaVu Sans Mono, 'Courier New', monospace"
 }

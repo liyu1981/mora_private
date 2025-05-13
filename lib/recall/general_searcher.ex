@@ -8,10 +8,15 @@ defmodule Mora.Recall.GeneralSearcher do
   import Ecto.Query
 
   def search_ads(adp_id, objective, query, slots) do
-    {:ok, batch_size} = RuntimeParams.get_recall_batch_size()
+    batch_size = RuntimeParams.get_recall_batch_size!()
 
     opensearch_scroll_fn = fn start ->
-      case OpensearchSearcher.search(adp_id, objective, query, slots, batch_size, start) do
+      search_results =
+        OpensearchSearcher.search(adp_id, objective, query, slots, batch_size, start)
+
+      Logger.debug("Opensearch search results: #{inspect(search_results)}")
+
+      case search_results do
         {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: results}}} ->
           l = length(results)
 
@@ -32,6 +37,10 @@ defmodule Mora.Recall.GeneralSearcher do
 
     fetch_search_results!(opensearch_scroll_fn, 0, [])
   rescue
+    e in Mora.Redix.RedixKeyError ->
+      Logger.error("Failed to get recall batch size: #{e.message}")
+      []
+
     e in RuntimeError ->
       Logger.error("Failed to search ads: #{e.message}")
       []

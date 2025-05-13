@@ -1,19 +1,23 @@
 defmodule Mora.Recall.OpensearchSearcher do
   require Logger
 
-  @default_batch_size 80
-  @default_start 0
-
   def search(
         adp_id,
         objective,
         query,
         slots,
-        batch_size \\ @default_batch_size,
-        start \\ @default_start
+        batch_size,
+        start
       ) do
     final_query = build_final_query(adp_id, objective, query, slots, batch_size, start)
-    Snap.Search.search(Mora.OpenSearch, Mora.OpenSearch.general_ads_index(), final_query)
+
+    Logger.debug("Opensearch final query: #{inspect(final_query)}")
+
+    Snap.Search.search(
+      Mora.OpenSearch,
+      Mora.OpenSearch.GeneralAdsIndex.index_name(),
+      final_query
+    )
   end
 
   def build_final_query(
@@ -21,8 +25,8 @@ defmodule Mora.Recall.OpensearchSearcher do
         objective,
         query,
         slots,
-        batch_size \\ @default_batch_size,
-        start \\ @default_start
+        batch_size,
+        start
       ) do
     must_clauses =
       []

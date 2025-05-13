@@ -1,4 +1,4 @@
-defmodule MoraApi.Controllers.Auction do
+defmodule MoraApi.Controllers.AdServe do
   @moduledoc """
   This is the endpoint for asking the system to return ads for list of ad slots (a.k.a, auction).
   """
@@ -7,7 +7,7 @@ defmodule MoraApi.Controllers.Auction do
   use OpenApiSpex.ControllerSpecs
 
   alias MoraApi.Common.ApiUtil
-  alias MoraApi.Controllers.AuctionSchemas
+  alias MoraApi.Controllers.AdServeSchemas
 
   require Logger
 
@@ -20,7 +20,7 @@ defmodule MoraApi.Controllers.Auction do
     request_body: {
       "auction body, must provide",
       "application/json",
-      AuctionSchemas.AuctionBody
+      AdServeSchemas.AdServeBody
     },
     responses: [
       ok: {
@@ -61,7 +61,8 @@ defmodule MoraApi.Controllers.Auction do
       conn |> put_status(:bad_request) |> json(%{error: "Auth error #{e.message}"})
 
     e ->
-      Logger.error("Auction error: #{Exception.format(:error, e, __STACKTRACE__)}")
+      Logger.error("Ad serve error: #{Exception.format(:error, e, __STACKTRACE__)}")
+      IO.puts("Ad serve error: #{Exception.format(:error, e, __STACKTRACE__)}")
 
       conn
       |> put_status(:internal_server_error)

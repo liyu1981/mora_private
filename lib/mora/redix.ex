@@ -2,6 +2,16 @@ defmodule Mora.Redix do
   use GenServer
   require Logger
 
+  defmodule RedixKeyError do
+    defexception [:message, :key]
+
+    def exception(opts) do
+      msg = opts[:message] || "custom error"
+      code = opts[:key] || ""
+      %__MODULE__{message: msg, key: code}
+    end
+  end
+
   # Client API
 
   def command(command_list) do
@@ -37,6 +47,16 @@ defmodule Mora.Redix do
     end
   end
 
+  def get_int!(key) do
+    case get_int(key) do
+      {:ok, value} ->
+        value
+
+      {:error, reason} ->
+        raise RedixKeyError, message: "Failed to get int value: #{reason}", key: key
+    end
+  end
+
   def get(key) do
     case command(["GET", key]) do
       {:ok, nil} -> {:error, "not found"}
@@ -44,10 +64,30 @@ defmodule Mora.Redix do
     end
   end
 
+  def get!(key) do
+    case get(key) do
+      {:ok, value} ->
+        value
+
+      {:error, reason} ->
+        raise RedixKeyError, message: "Failed to get value: #{reason}", key: key
+    end
+  end
+
   def get_float(key) do
     case command(["GET", key]) do
       {:ok, nil} -> {:error, "not found"}
       {:ok, value} -> {:ok, String.to_float(value)}
+    end
+  end
+
+  def get_float!(key) do
+    case get_float(key) do
+      {:ok, value} ->
+        value
+
+      {:error, reason} ->
+        raise RedixKeyError, message: "Failed to get float value: #{reason}", key: key
     end
   end
 
@@ -59,6 +99,16 @@ defmodule Mora.Redix do
     end
   end
 
+  def get_boolean!(key) do
+    case get_boolean(key) do
+      {:ok, value} ->
+        value
+
+      {:error, reason} ->
+        raise RedixKeyError, message: "Failed to get boolean value: #{reason}", key: key
+    end
+  end
+
   def set_json(key, value) do
     command(["SET", key, Jason.encode!(value)])
   end
@@ -67,6 +117,16 @@ defmodule Mora.Redix do
     case command(["GET", key]) do
       {:ok, nil} -> {:error, "not found"}
       {:ok, s} -> {:ok, Jason.decode!(s)}
+    end
+  end
+
+  def get_json!(key) do
+    case get_json(key) do
+      {:ok, value} ->
+        value
+
+      {:error, reason} ->
+        raise RedixKeyError, message: "Failed to get json value: #{reason}", key: key
     end
   end
 

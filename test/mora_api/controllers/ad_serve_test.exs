@@ -1,16 +1,20 @@
-defmodule MoraApi.Controllers.AuctionTest do
+defmodule MoraApi.Controllers.AdServeTest do
   use MoraApi.ConnCase
 
   @adp_id "adp1"
 
   use Mora.APITestHelper, adp_id: @adp_id, source_id: "auction_api_test"
+  use Mora.RuntimeParamsHelper
 
   import Mock
   import ExUnit.CaptureLog
 
   test "auction by all mock data", %{conn: conn} do
     with_mocks([
-      {Snap.Search, [:passthrough], search: fn _, _, _ -> {:ok, %{hits: []}} end},
+      {Snap.Search, [:passthrough],
+       search: fn _, _, _ ->
+         {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: []}}}
+       end},
       {Mora.Recall.AudienceFilter, [:passthrough], qualify_one: fn ad, _, _, _ -> ad end}
     ]) do
       log =
@@ -18,7 +22,7 @@ defmodule MoraApi.Controllers.AuctionTest do
           conn =
             conn
             |> post(
-              "/api/auction",
+              "/api/ad_serve",
               %{
                 # no auction type, should be the default value: "gsp"
                 objective: "reach",
@@ -43,7 +47,7 @@ defmodule MoraApi.Controllers.AuctionTest do
     conn =
       conn
       |> post(
-        "/api/auction",
+        "/api/ad_serve",
         %{
           auction_type: "not_gsp",
           objective: "reach",
@@ -62,14 +66,16 @@ defmodule MoraApi.Controllers.AuctionTest do
   end
 
   test "edge case: invalid general ads index", %{conn: conn} do
-    with_mock(Mora.OpenSearch, [:passthrough], general_ads_index: fn -> "index_not_exist" end) do
+    with_mock(Mora.OpenSearch.GeneralAdsIndex, [:passthrough],
+      index_name: fn -> "index_not_exist" end
+    ) do
       log =
         capture_log(fn ->
           conn =
             conn
             |> put_req_header("content-type", "application/json")
             |> post(
-              "/api/auction",
+              "/api/ad_serve",
               %{
                 # no auction type, should be the default value: "gsp"
                 objective: "reach",

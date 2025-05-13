@@ -6,7 +6,7 @@ defmodule Mora.Recall.OpensearchSearcherTest do
   @id2 "CdO_hvDqURrghhE2-1MXv"
 
   test "build_final_query" do
-    q = OpensearchSearcher.build_final_query("adp1", "reach and frequency", [], [])
+    q = OpensearchSearcher.build_final_query("adp1", "reach and frequency", [], [], 80, 0)
 
     assert q == %{
              "query" => %{
@@ -38,7 +38,8 @@ defmodule Mora.Recall.OpensearchSearcherTest do
              "size" => 40
            }
 
-    q = OpensearchSearcher.build_final_query("adp1", "reach and frequency", [], [@id1, @id2])
+    q =
+      OpensearchSearcher.build_final_query("adp1", "reach and frequency", [], [@id1, @id2], 80, 0)
 
     assert q == %{
              "query" => %{
@@ -70,7 +71,9 @@ defmodule Mora.Recall.OpensearchSearcherTest do
             }
           }
         ],
-        [@id1, @id2]
+        [@id1, @id2],
+        80,
+        0
       )
 
     assert q == %{
