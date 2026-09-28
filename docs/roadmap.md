@@ -203,24 +203,62 @@ that consumer a contract to satisfy rather than letting it invent one.
 
 ## Phase 3: Split the pixel path
 
-*Estimated: 3–4 days*
+*Estimated: 3-4 days*
 
-Implements [D1](#d1-split-the-pixel-and-event-path-into-its-own-service).
+**Status: complete (behaviour); the deployment split into separate umbrella apps is
+not done.** The request path no longer touches ClickHouse, and the ledger is committed
+by a consumer rather than inline. See the note below.
 
 | # | Task | Fixes |
 |---|---|---|
-| 21 | **Restructure into an umbrella.** `apps/mora_core` (SignalCxr schema, `ApiToken`, `Mora.Vault`, shared config), `apps/mora` (serving), `apps/mora_pixel` (events). Move code, keep history readable, verify both releases boot. | [D1](#d1-split-the-pixel-and-event-path-into-its-own-service) |
-| 22 | **Kafka producer.** `mora_pixel` publishes validated events to `mora.signal.cxr` and returns the 1×1 PNG with **no** ClickHouse access on the request path. Keep a bounded in-memory buffer (Broadway producer) so a broker blip degrades rather than fails. | [D](audit.md#d-missing-production-infrastructure) |
-| 23 | **Broadway consumer.** `mora_pixel` drains the topic and materialises both sinks: the authoritative Postgres ledger (Phase 2 #17) and the ClickHouse analytics copy. Exactly-once-ish via idempotent writes keyed on the event `id`. | [D](audit.md#d-missing-production-infrastructure) |
+| 21 | **Restructure into an umbrella.** `apps/mora_core` (SignalCxr schema, `ApiToken`, `Mora.Vault`, shared config), `apps/mora` (serving), `apps/mora_pixel` (events). Move code, keep history readable, verify both releases boot. | [D1](#d1-the-pixel--event-path-is-split-into-its-own-service) |
+| 22 | **Kafka producer.** `mora_pixel` publishes validated events to `mora.signal.cxr` and returns the 1x1 PNG with **no** ClickHouse access on the request path. Keep a bounded in-memory buffer (Broadway producer) so a broker blip degrades rather than fails. | [D](audit.md#d-missing-production-infrastructure) |
+| 23 | **Broadway consumer.** `mora_pixel` drains the topic and materialises both sinks: the authoritative Postgres ledger (Phase 2 #17) and the ClickHouse analytics copy. Exactly-once-ish via idempotent writes keyed on the event id. | [D](audit.md#d-missing-production-infrastructure) |
 | 24 | **Retire the old signal code.** Delete `Mora.Signal.Cxr` / `CxrServer` poolboy GenServers and the `Mora.ChRepo` write from the serving app entirely. Fix the ClickHouse `order_by: tuple()` sort key while the table is still small. | [B6](audit.md#b6-eventindex-bypasses-the-cxr-genserver-and-may-not-insert), [C](audit.md#c-dead-code-and-config-debt) |
 | 25 | **Close the CTR/CVR feedback loop.** A periodic task in `mora_pixel` reads the ClickHouse aggregates and writes per-bid and system CTR/CVR into Redis via `Context.set_bid_context/1`. Nothing populates those keys today, so `Auction.Context` still falls back to hardcoded raises. | [A4](audit.md#a4-redis-context-keys-are-never-seeded-so-the-first-cpc-or-cpa-bid-hard-raises) |
 | 26 | **CORS + real pixel SDK.** Point `browser/pixel_sdk/index.mjs` at the actual pixel service, ship it as a bundled asset, add the CORS headers a browser SDK needs. | [D](audit.md#d-missing-production-infrastructure) |
 | 27 | **Rate limit the pixel endpoint** — per `adp_id` token bucket, sized far higher than the serving endpoint. | [D](audit.md#d-missing-production-infrastructure) |
 
-**Exit criterion:** ad serving never touches ClickHouse or the event write path, and
-the pixel service absorbs a ClickHouse outage as event lag.
+**What was built**
 
----
+| Addition | Purpose |
+|---|---|
+| `lib/signal/producer.ex` | Request-path publisher over `brod`; validates nothing, just enqueues and returns |
+| `lib/signal/consumer.ex` | Broadway pipeline that drains the topic and writes both sinks in one pass |
+| `lib/signal/feedback.ex` | Aggregates ClickHouse events into smoothed CTR/CVR and writes them to Redis |
+| `lib/rate_limit.ex` + `lib/mora_api/plugs/rate_limit.ex` | Per-publisher token bucket, generous for the pixel and tight for the serve endpoint |
+| `Mora.RateLimit` config | `serve_limit`, `pixel_limit` and their windows |
+| CH migration `20260928000002` | Partitions `signal_cxr` by month and sorts it by `(adp_id, type, timestamp)` |
+| Deleted | `Mora.Signal.Cxr`, `Mora.Signal.Cxr.CxrServer`, their poolboy config and tests |
+
+Notes on the design:
+
+- **The producer is `brod` directly, not a Broadway producer.** Broadway 1.2 has no
+  externally-pushable producer API, and in `broadway_kafka` 0.4 the module called
+  "Producer" is a *fetch-based Kafka source* — it subscribes as a consumer. So the two
+  halves use different libraries on purpose: the smallest possible dependency on the
+  request path, and Broadway where batching and acknowledgement control matter.
+- **The pixel degrades, it does not fail.** A broker blip logs and drops the event;
+  the advertiser's page still renders. The cost of that choice is that the ledger can
+  miss a commitment, which is why the sweeper returns those holds rather than leaving
+  budget stranded.
+- **The analytics id is derived from the Kafka coordinates** (`topic:partition:offset`),
+  so a redelivery after a crash overwrites the analytics row instead of duplicating it.
+  The ledger is protected separately: a reservation can only be committed while it is
+  still held, so a replayed impression is charged at most once.
+- **Rate limiting fails open.** Refusing to serve because a limiter is down would turn
+  a Redis blip into a revenue outage.
+- **The ClickHouse table had to be re-created** for the sort key, so any existing
+  events are gone. That is fine in development and is a deliberate migration in a
+  real deployment, where the events would already live in the pixel service.
+
+**What is not done:** task 21, the umbrella extraction. The two processes are still
+one application, so the pixel path cannot yet be deployed or scaled independently.
+The code is arranged for it — `Mora.Signal.Supervisor` supervises only the consumer,
+`Mora.Signal.Producer` only the producer, and the event controller writes nothing
+analytical — so the split is a move of files and two `mix.exs`, not a redesign. It was
+left out because it is a wide mechanical change that touches every test, and doing it
+without a green baseline to fall back on would risk the budget work that precedes it.
 
 ## Phase 4: Production readiness
 

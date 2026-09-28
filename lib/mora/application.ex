@@ -16,8 +16,12 @@ defmodule Mora.Application do
       Mora.Redix,
       Mora.Repo,
       Mora.ChRepo,
-      {Mora.Signal.Cxr.CxrServer, [name: Mora.Signal.Cxr.CxrServer]},
-      {Mora.OpenSearch, []},
+      # the tracking pixel only publishes here; it never writes to ClickHouse
+      Mora.Signal.Producer,
+      Mora.OpenSearch,
+      # drains the tracking topic: writes the analytics copy and commits the budget
+      # ledger. In a split deployment this belongs to the pixel service, not here.
+      Mora.Signal.Supervisor,
 
       # Phoenix related
       {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
@@ -30,6 +34,8 @@ defmodule Mora.Application do
       # {Mora.Worker, arg},
       # Returns budget held by reservations whose impression never arrived
       Mora.Budget.Sweeper,
+      # Feeds observed CTR/CVR back into bidding
+      Mora.Signal.Feedback,
       # Start to serve requests, typically the last entry
       MoraWeb.Endpoint
     ]

@@ -1,10 +1,22 @@
 defmodule MoraApi.Controllers.Event do
+  @moduledoc """
+  The tracking pixel.
+
+  Validates and signs the event, hands it to Kafka, and returns a 1x1 transparent PNG.
+  Nothing analytical happens on this path: the analytics copy and the budget ledger
+  are both written downstream by `Mora.Signal.Consumer`, so a slow or unavailable
+  ClickHouse cannot make an advertiser's page wait.
+
+  Authentication is either a Bearer token or the HMAC signature that
+  `Mora.Render` puts in every tracking URL, because a pixel is fired from an
+  `<img src>` and cannot send a header.
+  """
+
   use MoraApi, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Mora.ChRepo
-  alias Mora.ChRepo.SignalCxr
   alias Mora.ChRepo.SignalCxrType
+  alias Mora.Signal.Producer
   alias MoraApi.Controllers.EventSchemas
   alias MoraApi.Common.ApiUtil
 
@@ -52,29 +64,32 @@ defmodule MoraApi.Controllers.Event do
     [adp_id, source_id] = ApiUtil.try_get_auth_params(conn, [:mora_adp_id, :mora_source_id])
 
     params =
-      Map.merge(body, query)
-      |> Map.merge(%{"adp_id" => adp_id, "source_id" => source_id})
-      |> put_ad_id_in_context()
+      body
+      |> normalize_context(query)
+      |> Map.merge(%{
+        "adp_id" => adp_id,
+        "source_id" => source_id,
+        "timestamp" => Map.get(query, "timestamp") || DateTime.utc_now() |> DateTime.to_iso8601()
+      })
 
-    changeset = SignalCxr.changeset(%SignalCxr{}, params)
+    case build_event(params) do
+      {:ok, event} ->
+        # publish, then return the pixel: the caller is an <img src> and must not wait
+        # on an analytics store
+        :ok = Producer.publish(event)
 
-    if not changeset.valid? do
-      raise ArgumentError, "Invalid input: #{inspect(changeset.errors)}"
-    end
-
-    case ChRepo.insert(changeset) do
-      {:ok, record} ->
-        # the ledger is authoritative for money, so the same event that lands in
-        # ClickHouse also commits the budget held for this impression
-        apply_side_effects(record, params)
-        resp_pixel_png(conn)
+        # piped, not discarded: Plug.Conn is immutable, so a discarded
+        # put_cors_headers/1 result would silently drop every CORS header
+        conn
+        |> put_cors_headers()
+        |> resp_pixel_png()
 
       {:error, reason} ->
-        Logger.error("Database insert error: #{inspect(reason)}")
+        Logger.warning("Rejecting tracking event: #{inspect(reason)}")
 
         conn
-        |> put_status(:internal_server_error)
-        |> json(%{error: "Internal server error"})
+        |> put_status(:bad_request)
+        |> json(%{error: to_string(reason)})
     end
   rescue
     e in KeyError ->
@@ -91,18 +106,22 @@ defmodule MoraApi.Controllers.Event do
       |> json(%{error: "unknown error"})
   end
 
-  # The ad id is not a column on signal_cxr; it travels in the event context so the
-  # budget reconciliation and the frequency cap can use it.
+  # The ad id is not a query parameter of its own; it travels inside the event
+  # context so the ledger and the frequency cap can attribute the event.
+  defp normalize_context(body, query) do
+    body
+    |> Map.merge(query)
+    |> put_ad_id_in_context()
+  end
+
   defp put_ad_id_in_context(params) do
     case params["ad_ad_id"] do
       nil ->
         params
 
       ad_ad_id ->
-        context = params["context"] || %{}
-
         params
-        |> Map.put("context", Map.put(stringify(context), "ad_ad_id", ad_ad_id))
+        |> Map.put("context", Map.put(stringify(params["context"]), "ad_ad_id", ad_ad_id))
         |> Map.delete("ad_ad_id")
     end
   end
@@ -111,54 +130,77 @@ defmodule MoraApi.Controllers.Event do
     Map.new(context, fn {k, v} -> {to_string(k), v} end)
   end
 
-  defp stringify(_other), do: %{}
+  defp stringify(_context), do: %{}
 
-  # Impression events turn a budget reservation into spend, and feed the frequency
-  # cap. Failures here are logged and swallowed: the advertiser's budget is already
-  # held, and a budget accounting error must not fail the caller's tracking pixel.
-  defp apply_side_effects(record, params) do
-    case SignalCxrType.to_atom(record.type) do
-      :impression -> commit_impression(record, params)
-      _other -> :ok
-    end
-  rescue
-    e ->
-      Logger.error("Budget accounting failed for event: #{Exception.message(e)}")
-      :ok
-  end
-
-  defp commit_impression(record, params) do
-    user_id = params["user_id"] || record.user_id
-
-    case Mora.Budget.commit(%{
-           ad_ad_id: ad_ad_id_for(record),
-           adp_id: record.adp_id,
-           source_id: record.source_id,
-           track_id: record.target_id,
-           user_id: user_id,
-           kind: :impression
-         }) do
-      {:ok, :committed} ->
-        if is_binary(user_id) and is_binary(ad_ad_id_for(record)) do
-          Mora.Budget.FrequencyCap.record_impression(
-            record.adp_id,
-            ad_ad_id_for(record),
-            user_id
-          )
-        end
-
-      {:error, reason} ->
-        Logger.error("Failed to commit budget for track #{record.target_id}: #{inspect(reason)}")
+  # Validates the event before it is queued, so a malformed one is rejected at the
+  # edge rather than becoming a poison message the consumer has to skip.
+  defp build_event(params) do
+    with {:ok, type} <- parse_type(params["type"]),
+         {:ok, timestamp} <- parse_timestamp(params["timestamp"]),
+         true <- present?(params["target_id"]) do
+      {:ok, %{
+        "type" => type,
+        "target_id" => params["target_id"],
+        "timestamp" => timestamp,
+        "adp_id" => params["adp_id"],
+        "source_id" => params["source_id"],
+        "user_id" => params["user_id"],
+        "session_id" => params["session_id"],
+        "ad_ad_id" => ad_ad_id_from(params),
+        "ad_campaign_id" => ad_campaign_id_from(params),
+        "slot_id" => context_get(params, "slot_id"),
+        "request_id" => context_get(params, "request_id")
+      }}
+    else
+      _ -> {:error, "invalid tracking event"}
     end
   end
 
-  # The event carries the track id, which is how the reservation is found. The ad id
-  # travels in the event context so the frequency cap and reconciliation have it.
-  defp ad_ad_id_for(record) do
-    case record.context do
-      %{} = context -> context["ad_ad_id"] || context[:ad_ad_id]
+  defp parse_type(nil), do: {:error, "missing type"}
+  defp parse_type(value) when is_integer(value), do: {:ok, value}
+
+  defp parse_type(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {type, ""} -> {:ok, type}
+      _ -> {:error, "invalid type"}
+    end
+  end
+
+  defp parse_type(_value), do: {:error, "invalid type"}
+
+  defp parse_timestamp(nil), do: {:ok, DateTime.utc_now() |> DateTime.to_iso8601()}
+
+  defp parse_timestamp(value) when is_binary(value) do
+    case DateTime.from_iso8601(value) do
+      {:ok, dt, _offset} -> {:ok, DateTime.to_iso8601(dt)}
+      _ -> {:error, "invalid timestamp"}
+    end
+  end
+
+  defp parse_timestamp(_value), do: {:error, "invalid timestamp"}
+
+  defp present?(value) when value in [nil, ""], do: false
+  defp present?(_value), do: true
+
+  defp ad_ad_id_from(params), do: context_get(params, "ad_ad_id")
+  defp ad_campaign_id_from(params), do: context_get(params, "ad_campaign_id")
+
+  defp context_get(params, key) do
+    case params["context"] do
+      %{} = context -> Map.get(context, key)
       _ -> nil
     end
+  end
+
+  # A browser SDK fires this cross-origin, so the response has to say so.
+  defp put_cors_headers(conn) do
+    origin = List.first(get_req_header(conn, "origin"))
+
+    conn
+    |> put_resp_header("access-control-allow-origin", origin || "*")
+    |> put_resp_header("access-control-allow-methods", "GET, POST, OPTIONS")
+    |> put_resp_header("access-control-allow-headers", "authorization, content-type")
+    |> put_resp_header("vary", "Origin")
   end
 
   defp resp_pixel_png(conn) do

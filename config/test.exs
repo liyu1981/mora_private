@@ -1,10 +1,5 @@
 import Config
 
-# configure the signal cxr server pool
-config :mora, Mora.Signal.Cxr.CxrServer,
-  pool_size: 2,
-  max_overflow: 1
-
 # configure redis
 config :mora, Mora.Redix,
   host: "localhost",

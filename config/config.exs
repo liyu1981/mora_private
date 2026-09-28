@@ -95,11 +95,6 @@ config :mora, Mora.ChRepo,
   password: "mora",
   database: "mora"
 
-# configure the signal cxr server pool
-config :mora, Mora.Signal.Cxr.CxrServer,
-  pool_size: 5,
-  max_overflow: 2
-
 # configure the open search
 config :mora, Mora.OpenSearch,
   url: "http://localhost:9200",
@@ -109,6 +104,24 @@ config :mora, Mora.OpenSearch,
 # Secret used to sign tracking URLs (HMAC-SHA256). Dev/test only — production reads
 # TRACKING_SECRET from the environment, see runtime.exs.
 config :mora, :tracking_secret, "dev_tracking_secret_do_not_use_in_production"
+
+# Kafka. The tracking topic carries events from the pixel request path to the
+# consumer that writes the analytics copy and commits the budget ledger.
+config :mora, Mora.Signal.Producer,
+  topic: "mora.signal.cxr",
+  kafka_hosts: [{"localhost", 9092}],
+  partitions: 2
+
+config :mora, Mora.Signal.Consumer,
+  concurrency: 2
+
+# Budget holds whose impression never arrived are returned after this long.
+config :mora, Mora.Budget.Sweeper, interval_ms: 60_000
+
+# Per-user impression cap, enforced on the serve path.
+config :mora, Mora.Budget.FrequencyCap,
+  impression_cap: 3,
+  window_seconds: 86_400
 
 # configure Cloak, only for dev/test, see runtime.exs for overrides
 config :mora, Mora.Vault,

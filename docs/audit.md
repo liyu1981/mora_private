@@ -17,9 +17,15 @@ Two architecture decisions are settled and change how several items are resolved
 
 ## Progress
 
-**Phases 0, 1 and 2 are complete.** The pipeline serves a real ad end to end, the
-recall query and auction are correct, and spend is enforced by an authoritative
-ledger. See [roadmap.md](roadmap.md) for the phase task lists.
+**Phases 0, 1 and 2 are complete, and Phase 3's behaviour is.** The pipeline serves a
+real ad end to end, the recall query and auction are correct, spend is enforced by an
+authoritative ledger, and the tracking pixel no longer touches ClickHouse.
+See [roadmap.md](roadmap.md) for the phase task lists.
+
+The one deliberate omission is the umbrella extraction that would deploy the pixel path
+as a separate service: the two processes are wired and separable, but still run in one
+application. That is task 21 and is called out in
+[roadmap.md Phase 3](roadmap.md#phase-3-split-the-pixel-path).
 
 | ID | Status |
 |---|---|
@@ -34,14 +40,30 @@ ledger. See [roadmap.md](roadmap.md) for the phase task lists.
 | B2 unstable `from`/`size` paging | **fixed** — `search_after` over a stable sort, plus a hard result cap |
 | B3 undefined association modules | **fixed** — `Mora.Repo.AdCampaign` / `AdCreative` now point at real modules |
 | B4 shadowed `qualify_one/3` | **fixed** — removed |
-| B5 session context stub | **open** — no session store exists; reserved for Phase 3 |
+| B5 session context stub | **open** — no session store exists yet |
 | B6 event id never set | **fixed** — `SignalCxr` autogenerates the id |
-| B7 two ingest paths | **partly** — single changeset; the split into `mora_pixel` is Phase 3 |
+| B7 two ingest paths | **fixed** — one changeset, and one ingest path through the Kafka consumer |
 | B8 no dedup / frequency cap | **fixed** — idempotency guard plus a Redis frequency cap |
 | C: `AuctionServer` pool unused | **fixed** — removed; `Mora.Auction` is the single path and is now tested directly |
 | C: `SlotWeightGenerator` dead | **fixed** — weights now discount the auction price, selected per request |
 | C: CI empty | **open** — Phase 4 |
-| D: deploy / observability / rate limits | **open** — Phase 4 |
+| D: rate limits | **fixed** — per-publisher token buckets on both public endpoints |
+| D: pixel path separated | **partly** — off the request path and independently scalable in code; the deployment split is Phase 3 task 21 |
+| D: deploy / observability | **open** — Phase 4 |
+
+### Additional defects found while fixing Phase 3
+
+- **`put_cors_headers/1`'s return value was discarded.** Plug.Conn is immutable, so
+  the original conn was passed to `resp_pixel_png/1` and every CORS header was
+  silently dropped. A browser SDK would have been blocked cross-origin, and nothing
+  failed visibly: the pixel still returned 200.
+- **`Repo.update_all` aside, `brod` needs a topic producer before `produce_sync/5`
+  works.** `start_link_client/3` only starts a client; without `start_producer/3` every
+  publish returned `{:producer_not_found, topic}` and every event was dropped while the
+  pixel still returned 200.
+- **`broadway_kafka` 0.4's "Producer" is a fetch-based Kafka source**, not a push
+  producer, and Broadway 1.2 has no externally-pushable producer API. Using it as a
+  producer cannot work; the request path uses `brod` directly and Broadway consumes.
 
 ### Additional defects found while fixing Phase 2
 

@@ -5,17 +5,33 @@ defmodule MoraApi.Router do
     plug :accepts, ["json"]
     plug OpenApiSpex.Plug.PutApiSpec, module: MoraApi.ApiSpec
     plug MoraApi.Plugs.Auth
+    plug MoraApi.Plugs.RateLimit
   end
 
+  # a tracking pixel is a signed URL fired by an <img src>: no header, so the
+  # signature is the credential, and the rate limit is per publisher
   pipeline :public_api do
     plug :accepts, ["json"]
     plug OpenApiSpex.Plug.PutApiSpec, module: MoraApi.ApiSpec
+    plug MoraApi.Plugs.Auth
+    plug MoraApi.Plugs.RateLimit
+  end
+
+  pipeline :public_unauthenticated do
+    plug :accepts, ["json"]
   end
 
   scope "/spec", MoraApi do
-    pipe_through :public_api
+    pipe_through :public_unauthenticated
 
     get "/openapi", Controllers.OpenApi, :openapi
+  end
+
+  # the tracking pixel: authenticated by the HMAC signature in its own URL
+  scope "/", MoraApi do
+    pipe_through :public_api
+
+    match :*, "/event", Controllers.Event, :index
   end
 
   scope "/", MoraApi do

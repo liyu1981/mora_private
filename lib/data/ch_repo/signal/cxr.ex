@@ -4,7 +4,7 @@ defmodule Mora.ChRepo.SignalCxr do
 
   # ClickHouse does not enforce `null: false` on MergeTree columns, so a missing id
   # used to insert a row with id = nil instead of failing. Generating it here means
-  # both ingest paths (the event controller and Mora.Signal.Cxr) always get one,
+  # both the event controller and Mora.Signal.Consumer always get one,
   # which is what makes event idempotency possible later.
   @primary_key {:id, :string, autogenerate: {__MODULE__, :generate_id, []}}
   schema "signal_cxr" do
