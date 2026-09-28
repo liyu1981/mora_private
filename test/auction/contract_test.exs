@@ -28,8 +28,8 @@ defmodule Mora.Auction.ContractTest do
       assert ad.placement == %{slot_id: "slot1"}
       assert ad.bidding == %{budget: 100.0, cost_bias: :cpm}
       assert ad.slots == [
-               %{id: "slot1", ctr: 1.0},
-               %{id: "slot2", ctr: 1.0}
+               %{id: "slot1", ctr: 1.0, weight: 1.0},
+               %{id: "slot2", ctr: 1.0, weight: 1.0}
              ]
 
       assert ad.target_spec == :all
@@ -57,23 +57,30 @@ defmodule Mora.Auction.ContractTest do
 
   describe "normalize_slots/1" do
     test "accepts ids, string-keyed maps and atom-keyed maps" do
-      assert Contract.normalize_slots(["a"]) == [%{id: "a", ctr: 1.0}]
-      assert Contract.normalize_slots([%{"id" => "a"}]) == [%{id: "a", ctr: 1.0}]
-      assert Contract.normalize_slots([%{id: "a"}]) == [%{id: "a", ctr: 1.0}]
-      assert Contract.normalize_slots([%{id: "a", ctr: 0.5}]) == [%{id: "a", ctr: 0.5}]
+      assert Contract.normalize_slots(["a"]) == [%{id: "a", ctr: 1.0, weight: 1.0}]
+      assert Contract.normalize_slots([%{"id" => "a"}]) == [%{id: "a", ctr: 1.0, weight: 1.0}]
+      assert Contract.normalize_slots([%{id: "a"}]) == [%{id: "a", ctr: 1.0, weight: 1.0}]
+
+      assert Contract.normalize_slots([%{id: "a", ctr: 0.5}]) == [
+               %{id: "a", ctr: 0.5, weight: 1.0}
+             ]
+
+      assert Contract.normalize_slots([%{id: "a", weight: 0.5}]) == [
+               %{id: "a", ctr: 1.0, weight: 0.5}
+             ]
     end
 
     test "de-duplicates while preserving order" do
       assert Contract.normalize_slots(["b", "a", "b"]) == [
-               %{id: "b", ctr: 1.0},
-               %{id: "a", ctr: 1.0}
+               %{id: "b", ctr: 1.0, weight: 1.0},
+               %{id: "a", ctr: 1.0, weight: 1.0}
              ]
     end
 
     test "handles nil, empty and single non-list input" do
       assert Contract.normalize_slots(nil) == []
       assert Contract.normalize_slots("") == []
-      assert Contract.normalize_slots("a") == [%{id: "a", ctr: 1.0}]
+      assert Contract.normalize_slots("a") == [%{id: "a", ctr: 1.0, weight: 1.0}]
     end
   end
 

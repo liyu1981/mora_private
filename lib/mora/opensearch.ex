@@ -20,6 +20,9 @@ defmodule Mora.OpenSearch do
       %{
         dynamic: false,
         properties: %{
+          # the document _id; also the tiebreaker for the recall sort, so it must be a
+          # mapped (indexed) keyword rather than only living in _source
+          ad_ad_id: %{type: "keyword"},
           adp_id: %{type: "keyword"},
           ad_campaign_id: %{type: "keyword"},
           ad_creative_id: %{type: "keyword"},

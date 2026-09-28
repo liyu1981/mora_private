@@ -1,10 +1,5 @@
 import Config
 
-# configure the auction engine server pool
-config :mora, Mora.Auction.AuctionServer,
-  pool_size: 2,
-  max_overflow: 1
-
 # configure the signal cxr server pool
 config :mora, Mora.Signal.Cxr.CxrServer,
   pool_size: 2,

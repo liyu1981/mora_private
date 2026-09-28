@@ -95,11 +95,6 @@ config :mora, Mora.ChRepo,
   password: "mora",
   database: "mora"
 
-# configure the auction engine server pool
-config :mora, Mora.Auction.AuctionServer,
-  pool_size: 5,
-  max_overflow: 2
-
 # configure the signal cxr server pool
 config :mora, Mora.Signal.Cxr.CxrServer,
   pool_size: 5,

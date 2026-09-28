@@ -10,6 +10,12 @@ defmodule MoraApi.Controllers.AdServeSchemas do
       type: :object,
       properties: %{
         auction_type: %Schema{type: :string, enum: ["gsp", "vcg"], default: "gsp"},
+        slot_weighting: %Schema{
+          type: :string,
+          enum: Mora.Auction.SlotWeightGenerator.strategies(),
+          description:
+            "Position weighting applied to the requested slots. Omit for plain second price, where every position is worth the same."
+        },
         objective: %Schema{type: :string, enum: ["reach", "conversion"]},
         recall: %Schema{
           oneOf: [

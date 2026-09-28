@@ -3,6 +3,7 @@ defmodule Mora.Auction do
   alias Mora.Auction.Algorithm.VCG
   alias Mora.Auction.Context
   alias Mora.Auction.Contract
+  alias Mora.Auction.SlotWeightGenerator
 
   @doc """
   Runs the auction over the bids in `pipeline` and returns the pipeline with
@@ -30,14 +31,22 @@ defmodule Mora.Auction do
     %{
       id: id,
       bids: Enum.map(ads_biddings, &to_bid/1),
-      slots: Contract.normalize_slots(Map.get(pipeline, :slots))
+      slots:
+        pipeline
+        |> Map.get(:slots)
+        |> Contract.normalize_slots()
+        |> SlotWeightGenerator.weight_slots(Map.get(pipeline, :slot_weighting))
     }
   end
 
   # `Mora.Bidding.place_bids/1` returns the ad with its bid nested under `:bid`, but
   # the auction algorithms expect flat bids. The originating ad rides along on the bid
-  # as `:ad` so the renderer can use the winning ad's creative and landing spec.
-  defp to_bid(%{bid: bid} = ad) when is_map(bid), do: Map.put(bid, :ad, ad)
+  # as `:ad` so the renderer can use the winning ad's creative and landing spec. The
+  # nested bid is dropped so the ad does not carry a copy of the bid that carries it.
+  defp to_bid(%{bid: bid} = ad) when is_map(bid) do
+    Map.put(bid, :ad, Map.delete(ad, :bid))
+  end
+
   defp to_bid(bid) when is_map(bid), do: bid
 
   def do_gsp_auction(req) do

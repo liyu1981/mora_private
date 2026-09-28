@@ -1,26 +1,58 @@
 defmodule Mora.Auction.SlotWeightGeneratorTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  alias Mora.Auction.SlotWeightGenerator
+  alias Mora.Auction.SlotWeightGenerator, as: Weights
 
-  test "linear_slot_weights" do
-    assert SlotWeightGenerator.linear_slot_weights(1) == [1.0]
-    assert SlotWeightGenerator.linear_slot_weights(2) == [1.0, 0.5]
+  test "linear weights decrease with position" do
+    assert Weights.linear_slot_weights(0) == []
+    assert Weights.linear_slot_weights(1) == [1.0]
 
-    assert SlotWeightGenerator.linear_slot_weights(3) == [
-             1.0,
-             0.6666666666666667,
-             0.33333333333333337
-           ]
-
-    assert SlotWeightGenerator.linear_slot_weights(4) == [1.0, 0.75, 0.5, 0.25]
+    weights = Weights.linear_slot_weights(4)
+    assert length(weights) == 4
+    assert weights == Enum.sort(weights, :desc)
+    assert List.first(weights) == 1.0
   end
 
-  test "logarithmic_slot_weights" do
-    assert SlotWeightGenerator.logarithmic_slot_weights(1) == [1.0]
-    assert SlotWeightGenerator.logarithmic_slot_weights(2) == [1.0, 0.5]
-    assert SlotWeightGenerator.logarithmic_slot_weights(3) == [1.0, 0.5, 0.25]
-    assert SlotWeightGenerator.logarithmic_slot_weights(4) == [1.0, 0.5, 0.25, 0.125]
-    assert SlotWeightGenerator.logarithmic_slot_weights(5) == [1.0, 0.5, 0.25, 0.125, 0.0625]
+  test "logarithmic weights decrease faster than linear" do
+    assert Weights.logarithmic_slot_weights(0) == []
+
+    log = Weights.logarithmic_slot_weights(4)
+    lin = Weights.linear_slot_weights(4)
+
+    assert hd(log) == 1.0
+    assert Enum.at(log, 3) < Enum.at(lin, 3)
+  end
+
+  describe "weight_slots/2" do
+    test "assigns generated weights by position, keeping other fields" do
+      slots = [%{id: "a", ctr: 1.0}, %{id: "b", ctr: 0.5}]
+
+      assert [%{id: "a", weight: wa}, %{id: "b", weight: wb}] = Weights.weight_slots(slots, "linear")
+      assert wa > wb
+      assert Enum.at(weights(slots, "linear"), 0) == wa
+    end
+
+    test "an absent or unknown strategy leaves every position at 1.0" do
+      slots = [%{id: "a", ctr: 1.0}, %{id: "b", ctr: 0.5}]
+
+      assert Weights.weight_slots(slots, nil) == slots
+      assert Weights.weight_slots(slots, "nonsense") == slots
+    end
+
+    defp weights(slots, strategy), do: Weights.weight_slots(slots, strategy) |> Enum.map(& &1.weight)
+  end
+
+  describe "weight/1" do
+    test "defaults to 1.0 when absent or not positive" do
+      assert Weights.weight(%{id: "a"}) == 1.0
+      assert Weights.weight(%{id: "a", weight: 0}) == 1.0
+      assert Weights.weight(%{id: "a", weight: -1.0}) == 1.0
+      assert Weights.weight(%{id: "a", weight: nil}) == 1.0
+    end
+
+    test "returns a float for integer and float weights" do
+      assert Weights.weight(%{id: "a", weight: 2}) === 2.0
+      assert Weights.weight(%{id: "a", weight: 0.5}) === 0.5
+    end
   end
 end

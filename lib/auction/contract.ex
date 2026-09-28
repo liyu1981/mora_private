@@ -20,7 +20,7 @@ defmodule Mora.Auction.Contract do
   # defines no targeting function with these names.
   @combinators ["and", "or", "not"]
 
-  @type slot :: %{required(:id) => String.t(), optional(:ctr) => float()}
+  @type slot :: %{required(:id) => String.t(), optional(:ctr) => float(), optional(:weight) => float()}
 
   @type ad :: %{
           required(:aid) => String.t() | nil,
@@ -190,7 +190,9 @@ defmodule Mora.Auction.Contract do
   def normalize_slots(""), do: []
   def normalize_slots(slots), do: normalize_slots([slots])
 
-  defp normalize_slot(slot) when is_binary(slot), do: %{id: slot, ctr: @default_slot_ctr}
+  defp normalize_slot(slot) when is_binary(slot) do
+    %{id: slot, ctr: @default_slot_ctr, weight: 1.0}
+  end
 
   defp normalize_slot(%{} = slot) do
     case fetch(slot, "id") do
@@ -200,7 +202,8 @@ defmodule Mora.Auction.Contract do
       id ->
         %{
           id: id,
-          ctr: fetch(slot, "ctr") || @default_slot_ctr
+          ctr: fetch(slot, "ctr") || @default_slot_ctr,
+          weight: fetch(slot, "weight") || 1.0
         }
     end
   end

@@ -43,16 +43,26 @@ defmodule MoraApi.Controllers.AdServe do
       |> Map.put(:adp_id, adp_id)
       |> Map.put_new(:auction_type, "gsp")
 
-    pipeline =
-      init_pipeline
-      |> Mora.Recall.recall_ads()
-      |> Mora.Bidding.place_bids()
-      |> Mora.Auction.do_auction()
+    request_key = Mora.Idempotency.request_key(init_pipeline)
 
-    # the caller gets a renderable ad response, not the internal pipeline
-    conn
-    |> put_status(:ok)
-    |> json(Mora.Render.render(pipeline, base_url: base_url(conn), source_id: source_id))
+    case Mora.Idempotency.claim(request_key) do
+      {:replay, response} ->
+        # a repeat of a request already served: return the original answer rather than
+        # running a second auction
+        conn
+        |> put_resp_header("x-mora-idempotent-replay", "true")
+        |> put_status(:ok)
+        |> json(response)
+
+      {:in_flight, _retry_after} ->
+        conn
+        |> put_resp_header("retry-after", "1")
+        |> put_status(:conflict)
+        |> json(%{error: "an identical request is already in progress"})
+
+      {:fresh, token} ->
+        serve(conn, init_pipeline, source_id, request_key, token)
+    end
   rescue
     e in KeyError ->
       Logger.error("Key Error: #{Exception.format(:error, e, __STACKTRACE__)}")
@@ -65,6 +75,26 @@ defmodule MoraApi.Controllers.AdServe do
       conn
       |> put_status(:internal_server_error)
       |> json(%{error: "Internal server error"})
+  end
+
+  defp serve(conn, init_pipeline, source_id, request_key, token) do
+    pipeline =
+      init_pipeline
+      |> Mora.Recall.recall_ads()
+      |> Mora.Bidding.place_bids()
+      |> Mora.Auction.do_auction()
+
+    response = Mora.Render.render(pipeline, base_url: base_url(conn), source_id: source_id)
+    Mora.Idempotency.complete(request_key, token, response)
+
+    conn
+    |> put_status(:ok)
+    |> json(response)
+  rescue
+    e ->
+      # let a failed request be retried rather than replaying its failure
+      Mora.Idempotency.release(request_key, token)
+      reraise e, __STACKTRACE__
   end
 
   # Tracking URLs are site-relative unless the request says otherwise, which is what

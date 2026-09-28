@@ -5,6 +5,7 @@ defmodule MoraApi.Controllers.AdServeTest do
 
   use Mora.APITestHelper, adp_id: @adp_id, source_id: "auction_api_test"
   use Mora.RuntimeParamsHelper
+  use Mora.IdempotencyHelper
 
   import Mock
   import ExUnit.CaptureLog
@@ -70,6 +71,62 @@ defmodule MoraApi.Controllers.AdServeTest do
                "value" => "not_gsp"
              }
            }
+  end
+
+  test "an identical retry replays the original response instead of re-auctioning", %{
+    conn: conn
+  } do
+    body = %{
+      objective: "reach",
+      recall: %{type: "keyword", expr: "iphone"},
+      slots: ["slots1"],
+      user_id: "user_retry",
+      session_id: "session_retry"
+    }
+
+    with_mock(Snap.Search, [:passthrough],
+      search: fn _, _, _ ->
+        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: []}}}
+      end
+    ) do
+      first_conn = post(conn, "/api/ad_serve", body)
+      first = json_response(first_conn, 200)
+
+      second_conn = post(conn, "/api/ad_serve", body)
+      second = json_response(second_conn, 200)
+
+      # the same request_id comes back, i.e. the stored answer was replayed
+      assert first == second
+
+      # and the caller is told it was a replay
+      assert get_resp_header(second_conn, "x-mora-idempotent-replay") == ["true"]
+    end
+  end
+
+  test "a different request is served independently", %{conn: conn} do
+    with_mock(Snap.Search, [:passthrough],
+      search: fn _, _, _ ->
+        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: []}}}
+      end
+    ) do
+      base = %{
+        objective: "reach",
+        recall: %{type: "keyword", expr: "iphone"},
+        slots: ["slots1"],
+        user_id: "user_diff",
+        session_id: "session_diff"
+      }
+
+      a = conn |> post("/api/ad_serve", base) |> json_response(200)
+
+      b =
+        conn
+        |> post("/api/ad_serve", Map.put(base, :user_id, "other_user"))
+        |> json_response(200)
+
+      # different users are different requests, so each gets its own auction
+      assert a["request_id"] != b["request_id"]
+    end
   end
 
   test "edge case: invalid general ads index", %{conn: conn} do

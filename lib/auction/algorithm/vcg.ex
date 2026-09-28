@@ -1,4 +1,5 @@
 defmodule Mora.Auction.Algorithm.VCG do
+  alias Mora.Auction.SlotWeightGenerator, as: Weights
   alias Mora.Auction.Types, as: T
   alias Mora.Auction.Algorithm.GSP, as: GSP
 
@@ -38,7 +39,13 @@ defmodule Mora.Auction.Algorithm.VCG do
     len_bids = length(formalized_req.bids)
 
     slot_ctrs =
-      formalized_req.slots |> Enum.take(len_bids) |> Enum.map(&Map.get(&1, :ctr, @default_ctr))
+      formalized_req.slots
+      |> Enum.take(len_bids)
+      # a position weight is applied the same way as a CTR: it scales how much a bid
+      # is worth in that position. With every weight at 1.0 this is unchanged.
+      |> Enum.map(fn slot ->
+        Map.get(slot, :ctr, @default_ctr) * Weights.weight(slot)
+      end)
 
     sorted_bids = formalized_req.bids |> Enum.sort_by(&Map.get(&1, :ecpm)) |> Enum.reverse()
     winners = Enum.take(sorted_bids, len_slots)

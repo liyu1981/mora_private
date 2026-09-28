@@ -11,12 +11,12 @@ defmodule Mora.Repo.AdCampaign do
     field :placement, :map, default: %{}
     field :audience_target, :map, default: %{}
 
-    belongs_to :publisher, Mora.AdPublisher,
+    belongs_to :publisher, Mora.Repo.AdPublisher,
       references: :adp_id,
       type: :string,
       foreign_key: :adp_id
 
-    belongs_to :ad_account, Mora.AdAccount,
+    belongs_to :ad_account, Mora.Repo.AdAccount,
       references: :ad_account_id,
       type: :string,
       foreign_key: :ad_account_id

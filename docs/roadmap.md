@@ -106,6 +106,8 @@ Notes:
 
 *Estimated: 2–3 days*
 
+**Status: complete.**
+
 | # | Task | Fixes |
 |---|---|---|
 | 8 | Recall slots as `should` / `minimum_should_match: 1`, keeping `must` for adp_id / status / objective. | [B1](audit.md#b1-slot-filtering-is-and-not-or) |
@@ -115,6 +117,32 @@ Notes:
 | 12 | Deduplicate the dead paths — pick `Mora.Auction` **or** `AuctionServer` as the single entry point and delete the other. Remove the shadowed `qualify_one/3`; implement or delete `query_session_data`. | [B4](audit.md#b4-audiencefilterqualify_one4-has-a-shadowed-clause), [B5](audit.md#b5-query_session_data3-is-a-stub) |
 | 13 | Add an ad-request id and an idempotency guard so a retried request cannot double-count. Feeds directly into Phase 2 reservations. | [B8](audit.md#b8-no-frequency-capping-no-dedup-no-per-user-limits) |
 | 14 | Add a smoke test that runs the **real** pipeline against seeded Postgres + OpenSearch with no mocks — the gap that let A1/A2 escape. | Process |
+
+**What was built**
+
+| Change | Detail |
+|---|---|
+| OR-ed slots | slots became a `should` clause; verified against real OpenSearch that a two-slot request recalls ads for either slot |
+| `search_after` paging | stable sort on `[_score, ad_ad_id]`; `ad_ad_id` added to the mapping as a sortable keyword, and a `mora:recall:max_results` cap (default 1000) bounds candidates per request |
+| `Mora.Idempotency` | Redis-backed claim/complete/release; a retry replays the original response with `x-mora-idempotent-replay`, a concurrent identical request gets 409, a failed request releases its claim so it can be retried |
+| Slot weights | slots carry a `weight`; `slot_weighting` request field (`linear` / `logarithmic`) generates them via `SlotWeightGenerator`; GSP discounts the charge and VCG scales its slot CTRs |
+| `Mora.Auction` as the single path | `AuctionServer` / `AuctionServerWorker` and their poolboy config removed; `Mora.Auction` is now tested directly, including `normalize_bids/1` which had no direct coverage |
+| `Mora.Planner` robustness | the slot a paced ad spends against falls back to its first eligible slot, so a missing placement no longer fails the request |
+| `test/pipeline_smoke_test.exs` | the full pipeline against real Postgres + OpenSearch, mocking only the index name |
+
+Two notes on the design:
+
+- **A uniform per-slot weight discounts price, it does not reorder.** Every bid in a
+  slot is scaled by the same factor, so the winner is unchanged; only the charge
+  differs. Genuine reordering needs a per-(ad, slot) weight, which Mora does not carry
+  yet. This is worth revisiting if position-aware ranking is ever wanted.
+- **The recall cap truncates by relevance, not by bid.** Capping candidates *before*
+  the auction means a high-bid ad can be cut by an irrelevant cap setting. That is
+  normal for a candidate-generation stage, but it makes `max_results` a quality knob as
+  well as a safety limit.
+
+B5 is the one item deliberately left open: there is no session store to read, so
+`query_session_data/3` remains a stub until Phase 2 introduces one.
 
 ---
 

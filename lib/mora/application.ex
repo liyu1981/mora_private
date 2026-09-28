@@ -16,7 +16,6 @@ defmodule Mora.Application do
       Mora.Redix,
       Mora.Repo,
       Mora.ChRepo,
-      {Mora.Auction.AuctionServer, [name: Mora.Auction.AuctionServer]},
       {Mora.Signal.Cxr.CxrServer, [name: Mora.Signal.Cxr.CxrServer]},
       {Mora.OpenSearch, []},
 

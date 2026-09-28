@@ -110,6 +110,19 @@ creatives = [
     }
   },
   %{
+    id: "cre_iphone_2",
+    name: "iPhone Pro banner",
+    spec: %{
+      "width" => 728,
+      "height" => 90,
+      "image" => "https://example.com/iphone-pro-728x90.png",
+      "headline" => "iPhone Pro",
+      "body" => "Now faster than ever.",
+      "keywords" => ["iphone", "smartphone", "pro"],
+      "categories" => ["electronics", "mobile"]
+    }
+  },
+  %{
     id: "cre_washer_1",
     name: "Washer banner",
     spec: %{
@@ -148,6 +161,24 @@ ads = [
     cost_model: :cpm,
     landing_spec: %{"url" => "https://example.com/iphone"},
     budget: %{"bid" => 2.5, "cost_model" => "cpm"},
+    schedule: %{"from" => from_iso, "to" => to_iso}
+  },
+  %{
+    id: "ad_iphone_2",
+    cid: "camp_iphone",
+    creative_id: "cre_iphone_2",
+    cost_model: :cpm,
+    landing_spec: %{"url" => "https://example.com/iphone-pro"},
+    budget: %{"bid" => 5.0, "cost_model" => "cpm"},
+    schedule: %{"from" => from_iso, "to" => to_iso}
+  },
+  %{
+    id: "ad_iphone_3",
+    cid: "camp_iphone",
+    creative_id: "cre_iphone_1",
+    cost_model: :cpm,
+    landing_spec: %{"url" => "https://example.com/iphone-mini"},
+    budget: %{"bid" => 1.0, "cost_model" => "cpm"},
     schedule: %{"from" => from_iso, "to" => to_iso}
   },
   %{

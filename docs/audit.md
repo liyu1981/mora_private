@@ -17,9 +17,9 @@ Two architecture decisions are settled and change how several items are resolved
 
 ## Progress
 
-**Phase 0 is complete.** Items A1–A7 and B6/B7 are fixed, and the pipeline serves a
-real ad end to end. See [roadmap.md](roadmap.md#phase-0-unblock-the-pipeline) for the
-task list.
+**Phase 0 and Phase 1 are complete.** The pipeline serves a real ad end to end, and
+the recall query and auction are correct. See [roadmap.md](roadmap.md#phase-0-unblock-the-pipeline)
+and [roadmap.md](roadmap.md#phase-1-correctness) for the task lists.
 
 | ID | Status |
 |---|---|
@@ -27,12 +27,21 @@ task list.
 | A2 planner shape mismatch | **fixed** — new `Mora.Auction.Contract` projects OpenSearch hits into the shape the planner matches |
 | A3 targeting a nonexistent column | **fixed** — `age_min`/`age_max` range overlap, gender compared as a string |
 | A4 Redis keys unseeded | **fixed** — `mix mora.bootstrap` (idempotent, `--force` to overwrite) |
-| A5 measurement stubbed | **open** — Phase 2; no spend store yet |
+| A5 measurement stubbed | **open** — Phase 2; no spend store yet, so reported cost is still only what the auction computes |
 | A6 nothing populates OpenSearch | **fixed (dev)** — `Mora.Recall.AdsProjector` + `AdsIndexer` + `mix mora.index_ads`; a CDC feed is still Phase 5 |
 | A7 raw pipeline response | **fixed** — new `Mora.Render` returns creatives, landing URLs and signed tracking URLs |
-| B6 event id never set | **fixed** — `SignalCxr` autogenerates the id; ClickHouse was silently accepting NULL ids |
+| B1 slots AND-ed | **fixed** — slots are now a `should` with `minimum_should_match: 1` |
+| B2 unstable `from`/`size` paging | **fixed** — `search_after` over a stable sort, plus a hard result cap |
+| B3 undefined association modules | **fixed** — `Mora.Repo.AdCampaign` / `AdCreative` now point at real modules |
+| B4 shadowed `qualify_one/3` | **fixed** — removed |
+| B5 session context stub | **open** — no session store exists; reserved for Phase 2 frequency capping |
+| B6 event id never set | **fixed** — `SignalCxr` autogenerates the id |
 | B7 two ingest paths | **partly** — single changeset; the split into `mora_pixel` is Phase 3 |
-| B1–B5, B8, C, D | **open** — Phases 1–4 |
+| B8 no dedup / frequency cap | **partly** — idempotency guard added; frequency capping is Phase 2 |
+| C: `AuctionServer` pool unused | **fixed** — removed; `Mora.Auction` is the single path and is now tested directly |
+| C: `SlotWeightGenerator` dead | **fixed** — weights now discount the auction price, selected per request |
+| C: CI empty | **open** — Phase 4 |
+| D: deploy / observability / rate limits | **open** — Phase 4 |
 
 ### Additional defects found while fixing Phase 0
 
@@ -55,6 +64,27 @@ and was hidden because the unit tests mocked the query.
 - **`test/common/lru_cache_test.exs` was flaky** (~1 in 3 runs): `all/1` is backed by
   `Map.to_list/1` and the test asserted a strict order.
 - **Credo 1.7.11 crashes on any sigil under Elixir 1.20.** Bumped to 1.7.19.
+
+### Additional defects found while fixing Phase 1
+
+- **`Mora.Bidding.Planner` only planned a paced bid when the ad had a
+  `placement.slot_id`.** A budgeted ad without placement raised `FunctionClauseError`
+  and took down the whole request; the slot is now resolved from placement, else from
+  the ad's first eligible slot.
+- **GSP ignored slots entirely when choosing winners.** It sorted bids purely by eCPM
+  and paired the i-th bid with the i-th price, so a slot's CTR and position were never
+  considered. It now fills each requested slot with the best bid for that position.
+- **Position weighting was initially a mathematical no-op.** Grossing the price up by
+  the slot weight and then dividing by it cancels out, and a weight uniform across a
+  slot's bids cannot reorder them. The weight now *discounts the charge*, which is the
+  standard position-discount model. Note the consequence: a uniform per-slot weight
+  changes prices, never the winner. Reordering would need a per-(ad, slot) weight,
+  which Mora does not carry yet.
+- **Test isolation hazards, both of which caused real flakes.** Test modules share
+  ad ids and `Mora.Auction.Context` keeps per-bid CTR/CVR/adjustment in Redis, so one
+  module's leftovers changed another's eCPM. And `Mora.RedixTest` runs `FLUSHDB` on
+  the shared test database, making any Redis-dependent test order-dependent. Tests now
+  seed and clean the Redis state they need.
 
 ---
 

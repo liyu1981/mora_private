@@ -20,6 +20,7 @@ defmodule Mix.Tasks.Mora.Bootstrap do
   @default_system_ctr 0.01
   @default_system_cvr 0.001
   @default_recall_batch_size 80
+  @default_recall_max_results 1000
 
   @impl Mix.Task
   def run(args) do
@@ -30,6 +31,7 @@ defmodule Mix.Tasks.Mora.Bootstrap do
 
     seed_system_context(force)
     seed_recall_params(force)
+    seed_recall_max_results(force)
 
     IO.puts("\n✅ Bootstrap complete.")
   end
@@ -59,6 +61,20 @@ defmodule Mix.Tasks.Mora.Bootstrap do
     else
       {:ok, _} = RuntimeParams.set_recall_batch_size(@default_recall_batch_size)
       IO.puts("  recall batch    #{@default_recall_batch_size} (#{key})")
+    end
+  end
+
+  defp seed_recall_max_results(force) do
+    alias Mora.Recall.RuntimeParams
+
+    key = RuntimeParams.key_recall_max_results()
+    existing = fetch(key)
+
+    if not force and not is_nil(existing) do
+      IO.puts("  recall cap      already set (#{existing}); use --force to overwrite")
+    else
+      {:ok, _} = RuntimeParams.set_recall_max_results(@default_recall_max_results)
+      IO.puts("  recall cap      #{@default_recall_max_results} (#{key})")
     end
   end
 

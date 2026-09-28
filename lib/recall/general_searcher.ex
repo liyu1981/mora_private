@@ -1,33 +1,35 @@
 defmodule Mora.Recall.GeneralSearcher do
+  @moduledoc """
+  Pages through the recall query and returns the raw OpenSearch hits.
+
+  Paging is bounded by a hard result cap so a broad recall cannot pull an unbounded
+  number of candidates into the auction.
+  """
+
   require Logger
 
-  alias Mora.Repo.AdAd
   alias Mora.Recall.OpensearchSearcher
   alias Mora.Recall.RuntimeParams
 
-  import Ecto.Query
-
   def search_ads(adp_id, objective, query, slots) do
-    batch_size = RuntimeParams.get_recall_batch_size!()
+    page_size = RuntimeParams.get_recall_batch_size!()
+    max_results = RuntimeParams.get_recall_max_results()
 
-    opensearch_scroll_fn = fn start ->
-      search_results =
-        OpensearchSearcher.search(adp_id, objective, query, slots, batch_size, start)
+    page_fn = fn cursor ->
+      results = OpensearchSearcher.search(adp_id, objective, query, slots, page_size, cursor)
 
-      Logger.debug("Opensearch search results: #{inspect(search_results)}")
+      Logger.debug("Opensearch search results: #{inspect(results)}")
 
-      case search_results do
-        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: results}}} ->
-          l = length(results)
+      case results do
+        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: []}}} ->
+          {:ok, [], nil}
 
-          if l == 0 do
-            {:ok, [], 0}
+        {:ok, %Snap.SearchResponse{hits: %Snap.Hits{hits: hits}}} ->
+          # a short page means the index is exhausted
+          if length(hits) < page_size do
+            {:ok, hits, nil}
           else
-            if l + start >= batch_size do
-              {:ok, results, 0}
-            else
-              {:ok, results, l + start}
-            end
+            {:ok, hits, OpensearchSearcher.next_cursor(hits)}
           end
 
         {:error, reason} ->
@@ -35,10 +37,10 @@ defmodule Mora.Recall.GeneralSearcher do
       end
     end
 
-    fetch_search_results!(opensearch_scroll_fn, 0, [])
+    fetch_search_results!(page_fn, nil, [], max_results)
   rescue
     e in Mora.Redix.RedixKeyError ->
-      Logger.error("Failed to get recall batch size: #{e.message}")
+      Logger.error("Failed to get recall page size: #{e.message}")
       []
 
     e in RuntimeError ->
@@ -46,24 +48,38 @@ defmodule Mora.Recall.GeneralSearcher do
       []
   end
 
-  def fetch_search_results(search_scroll_fn, cursor \\ 0, acc \\ []) do
-    case search_scroll_fn.(cursor) do
+  @doc """
+  Walks the pages produced by `page_fn` until the index runs out or `max_results` is
+  reached.
+
+  `page_fn` takes a cursor (`nil` for the first page) and returns
+  `{:ok, hits, next_cursor}` or `{:error, reason}`.
+  """
+  def fetch_search_results(page_fn, cursor \\ nil, acc \\ [], max_results \\ nil) do
+    case page_fn.(cursor) do
       {:ok, [], _next_cursor} ->
         Enum.reverse(acc)
 
-      {:ok, results, 0} ->
+      {:ok, results, nil} ->
         Enum.reverse(results ++ acc)
 
       {:ok, results, next_cursor} ->
-        fetch_search_results(search_scroll_fn, next_cursor, results ++ acc)
+        acc = results ++ acc
+
+        if cap_reached?(acc, max_results) do
+          # acc is held reversed, so taking from the head keeps the newest results
+          acc |> Enum.take(max_results)
+        else
+          fetch_search_results(page_fn, next_cursor, acc, max_results)
+        end
 
       {:error, reason} ->
         {:error, reason}
     end
   end
 
-  def fetch_search_results!(search_scroll_fn, cursor \\ nil, acc \\ []) do
-    case fetch_search_results(search_scroll_fn, cursor, acc) do
+  def fetch_search_results!(page_fn, cursor \\ nil, acc \\ [], max_results \\ nil) do
+    case fetch_search_results(page_fn, cursor, acc, max_results) do
       {:error, reason} ->
         raise RuntimeError, "Failed to search ads: #{inspect(reason)}"
 
@@ -72,20 +88,6 @@ defmodule Mora.Recall.GeneralSearcher do
     end
   end
 
-  def validate_activity(opensearch_results) do
-    ad_ids = Enum.map(opensearch_results, fn result -> result["_id"] end)
-
-    q =
-      from a in AdAd,
-        where: a.ad_ad_id in ^ad_ids and a.status == :active,
-        select: a.ad_ad_id
-
-    active_ad_id_set = Mora.Repo.all(q) |> MapSet.new()
-
-    opensearch_results
-    |> Enum.filter(fn result ->
-      ad_id = result["_id"]
-      MapSet.member?(active_ad_id_set, ad_id)
-    end)
-  end
+  defp cap_reached?(_acc, nil), do: false
+  defp cap_reached?(acc, max_results), do: length(acc) >= max_results
 end

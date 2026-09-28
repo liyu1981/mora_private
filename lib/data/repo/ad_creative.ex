@@ -9,12 +9,12 @@ defmodule Mora.Repo.AdCreative do
     field :status, Mora.Fields.Enums.ActiveStatus, default: :active
     field :creative_spec, :map, default: %{}
 
-    belongs_to :publisher, Mora.AdPublisher,
+    belongs_to :publisher, Mora.Repo.AdPublisher,
       references: :adp_id,
       type: :string,
       foreign_key: :adp_id
 
-    belongs_to :ad_account, Mora.AdAccount,
+    belongs_to :ad_account, Mora.Repo.AdAccount,
       references: :ad_account_id,
       type: :string,
       foreign_key: :ad_account_id
