@@ -15,6 +15,10 @@ if config_env() == :prod do
         tag: "AES.GCM.V1", key: System.fetch_env!("ENCRYPTION_KEY")
       }
     ]
+
+  # signs the tracking pixel URLs; rotating it invalidates in-flight URLs
+  config :mora,
+    tracking_secret: System.fetch_env!("TRACKING_SECRET")
 end
 
 # ## Using releases

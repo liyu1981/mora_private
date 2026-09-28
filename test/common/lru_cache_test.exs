@@ -67,6 +67,7 @@ defmodule Mora.Common.LruCacheTest do
   test "all returns all entries", %{pid: pid} do
     LruCache.put(pid, :a, 1)
     LruCache.put(pid, :b, 2)
-    assert LruCache.all(pid) == [{:a, 1}, {:b, 2}]
+    # `all/1` is backed by Map.to_list/1, whose order is not part of the API
+    assert Enum.sort(LruCache.all(pid)) == [{:a, 1}, {:b, 2}]
   end
 end

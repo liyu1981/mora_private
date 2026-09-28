@@ -2,7 +2,11 @@ defmodule Mora.ChRepo.SignalCxr do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @primary_key {:id, :string, autogenerate: false}
+  # ClickHouse does not enforce `null: false` on MergeTree columns, so a missing id
+  # used to insert a row with id = nil instead of failing. Generating it here means
+  # both ingest paths (the event controller and Mora.Signal.Cxr) always get one,
+  # which is what makes event idempotency possible later.
+  @primary_key {:id, :string, autogenerate: {__MODULE__, :generate_id, []}}
   schema "signal_cxr" do
     field :adp_id, :string
     field :source_id, :string
@@ -13,6 +17,9 @@ defmodule Mora.ChRepo.SignalCxr do
     field :session_id, :string
     field :context, Ch, type: "Map(String, String)"
   end
+
+  @doc false
+  def generate_id, do: Nanoid.generate()
 
   @doc false
   def changeset(signal_cxr, attrs) do

@@ -6,31 +6,74 @@ defmodule Mora.Recall.AudienceUserContext do
     alias Mora.Repo.AdUser
     import Ecto.Query
 
+    # Returns `{:ok, attrs}` to match query_session_data/3, which gen_context/5
+    # pattern-matches against.
     def query_user_data(adp_id, user_id, attrs) do
       q =
         from u in AdUser,
           where: u.adp_id == ^adp_id and u.user_id == ^user_id,
-          select: map(u, ^attrs)
+          select: map(u, ^to_fields(attrs))
 
       case Repo.one(q) do
-        nil -> %{}
-        result -> result
+        nil -> {:ok, %{}}
+        result -> {:ok, stringify_keys(result)}
       end
     end
 
     def query_session_data(_adp_id, _session_id, _attrs) do
       {:ok, %{}}
     end
+
+    # The targeting functions address attributes by string ("gender", "age_min"), but
+    # Ecto's `map/2` inside `select` only accepts a list of atoms. This conversion was
+    # missing, so any ad with real targeting raised
+    # "expected a list of fields in `map/2` inside `select`" — the unit tests mocked
+    # this query and never reached it.
+    #
+    # The names come from `user_fns/0`, which is hardcoded in this module, so they are
+    # never derived from request data.
+    defp to_fields(attrs) when is_list(attrs) do
+      Enum.map(attrs, fn
+        attr when is_atom(attr) -> attr
+        attr when is_binary(attr) -> String.to_atom(attr)
+      end)
+    end
+
+    defp to_fields(nil), do: []
+
+    # the evaluated functions read string keys, but `map/2` returns atom keys
+    defp stringify_keys(result) when is_map(result) do
+      Map.new(result, fn {key, value} -> {to_string(key), value} end)
+    end
   end
 
+  # The attribute lists here are compiled into a SQL `select` against `ad_users`, so
+  # they must be real column names. `ad_users` stores an age *range* in `age_min` /
+  # `age_max`; the previous "age" entry did not exist and made any ad targeting
+  # `age_between` fail the whole request.
+  #
+  # `gender` is a string column, so it is compared against strings.
   def user_fns() do
     %{
-      "male" => {fn ctx -> Map.get(ctx, "gender") == :male end, ["gender"]},
-      "female" => {fn ctx -> Map.get(ctx, "gender") == :female end, ["gender"]},
-      "age_between" =>
-        {fn ctx, from, to -> Map.get(ctx, "age") >= from and Map.get(ctx, "age") < to end,
-         ["age"]}
+      "male" => {fn ctx -> Map.get(ctx, "gender") == "male" end, ["gender"]},
+      "female" => {fn ctx -> Map.get(ctx, "gender") == "female" end, ["gender"]},
+      "age_between" => {&age_between?/3, ["age_min", "age_max"]}
     }
+  end
+
+  # A user matches when their age range overlaps the requested range. An unknown age
+  # fails the predicate rather than matching everything.
+  defp age_between?(ctx, from, to) do
+    case {Map.get(ctx, "age_min"), Map.get(ctx, "age_max")} do
+      {nil, _} ->
+        false
+
+      {_, nil} ->
+        false
+
+      {user_min, user_max} ->
+        user_max >= from and user_min < to
+    end
   end
 
   def gen_context(:audience_filter, adp_id, user_id, session_id, expression) do

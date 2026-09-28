@@ -61,8 +61,15 @@ defmodule MoraApi.Controllers.AdServeTest do
         }
       )
 
-    assert response(conn, 400) ==
-             "{\"error\":{\"path\":[\"auction_type\"],\"reason\":\"invalid_enum\",\"value\":\"not_gsp\"}}"
+    # decode rather than compare the raw string: key order inside the error payload
+    # is not part of the contract
+    assert Jason.decode!(response(conn, 400)) == %{
+             "error" => %{
+               "path" => ["auction_type"],
+               "reason" => "invalid_enum",
+               "value" => "not_gsp"
+             }
+           }
   end
 
   test "edge case: invalid general ads index", %{conn: conn} do
@@ -90,14 +97,17 @@ defmodule MoraApi.Controllers.AdServeTest do
             )
 
           robj = Jason.decode!(response(conn, 200))
-          assert robj["ads_recalled"] == []
-          assert robj["ads_biddings"] == []
 
-          assert robj["recall_query"] == %{
-                   "bool" => %{"must" => [%{"match" => %{"keywords" => "iphone"}}]}
-                 }
+          # the response is a renderable ad response, not the internal pipeline
+          assert robj["ads"] == []
+          assert is_binary(robj["request_id"])
+          assert robj["currency"] == "USD"
 
-          assert robj["auction_results"]["winning_bids"] == []
+          # nothing internal leaks out
+          refute Map.has_key?(robj, "ads_recalled")
+          refute Map.has_key?(robj, "ads_biddings")
+          refute Map.has_key?(robj, "recall_query")
+          refute Map.has_key?(robj, "auction_results")
         end)
 
       assert log =~ "no such index [index_not_exist]"

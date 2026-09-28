@@ -16,14 +16,23 @@ defmodule Mora.Recall.AudienceFilter do
     []
   end
 
-  def qualify_one(%{target_spec: target_spec} = ad, adp_id, user_id, session_id) do
-    user_context =
-      AudienceUserContext.gen_context(:audience_filter, adp_id, user_id, session_id, target_spec)
+  def qualify_one(ad, adp_id, user_id, session_id) do
+    target_spec = target_spec(ad)
 
-    if Expression.eval(target_spec, user_context) do
+    # No targeting means the ad is eligible for everyone. Without this an ad with an
+    # absent `audience_target` would fall through to the catch-all clause and be
+    # dropped, silently emptying every untargeted campaign.
+    if target_spec in [:all, nil] do
       ad
     else
-      nil
+      user_context =
+        AudienceUserContext.gen_context(:audience_filter, adp_id, user_id, session_id, target_spec)
+
+      if Expression.eval(target_spec, user_context) do
+        ad
+      else
+        nil
+      end
     end
   rescue
     e in ArgumentError ->
@@ -32,7 +41,7 @@ defmodule Mora.Recall.AudienceFilter do
       nil
   end
 
-  def qualify_one(_ad, _user_id, _session_id) do
-    nil
-  end
+  defp target_spec(%{target_spec: target_spec}), do: target_spec
+  defp target_spec(%{"audience_target" => target_spec}), do: target_spec
+  defp target_spec(_ad), do: :all
 end

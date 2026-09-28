@@ -1,0 +1,330 @@
+# Mora — Gap Audit
+
+Analysis of what's missing to make the pipeline work and to turn Mora into a usable
+ad server. ML/ranking work is explicitly out of scope for now.
+
+Every item references a concrete file and line. Severity:
+🔴 breaks the pipeline · 🟠 wrong behaviour with real data · 🟡 quality / debt
+
+Two architecture decisions are settled and change how several items are resolved — see
+[roadmap.md § Architecture decisions](roadmap.md#architecture-decisions):
+
+1. **The pixel / event path is split into its own service** (affects B6, B7, C, D).
+2. **Postgres is the authoritative budget ledger; ClickHouse is analytics only**
+   (affects A5 and everything budget-related).
+
+---
+
+## Progress
+
+**Phase 0 is complete.** Items A1–A7 and B6/B7 are fixed, and the pipeline serves a
+real ad end to end. See [roadmap.md](roadmap.md#phase-0-unblock-the-pipeline) for the
+task list.
+
+| ID | Status |
+|---|---|
+| A1 slots dropped | **fixed** — `Mora.Auction.build_request/3` now passes slots through |
+| A2 planner shape mismatch | **fixed** — new `Mora.Auction.Contract` projects OpenSearch hits into the shape the planner matches |
+| A3 targeting a nonexistent column | **fixed** — `age_min`/`age_max` range overlap, gender compared as a string |
+| A4 Redis keys unseeded | **fixed** — `mix mora.bootstrap` (idempotent, `--force` to overwrite) |
+| A5 measurement stubbed | **open** — Phase 2; no spend store yet |
+| A6 nothing populates OpenSearch | **fixed (dev)** — `Mora.Recall.AdsProjector` + `AdsIndexer` + `mix mora.index_ads`; a CDC feed is still Phase 5 |
+| A7 raw pipeline response | **fixed** — new `Mora.Render` returns creatives, landing URLs and signed tracking URLs |
+| B6 event id never set | **fixed** — `SignalCxr` autogenerates the id; ClickHouse was silently accepting NULL ids |
+| B7 two ingest paths | **partly** — single changeset; the split into `mora_pixel` is Phase 3 |
+| B1–B5, B8, C, D | **open** — Phases 1–4 |
+
+### Additional defects found while fixing Phase 0
+
+These were not in the original audit; each one broke targeted ads against real data
+and was hidden because the unit tests mocked the query.
+
+- **`AudienceUserContext.ContextQuery.query_user_data/3` passed string field names to
+  Ecto's `map/2` inside `select`**, which requires atoms. Any ad with real targeting
+  raised `expected a list of fields in map/2 inside select`.
+- **`query_user_data/3` returned a bare map where the caller expected `{:ok, map}`**,
+  so `gen_context/5` always raised `MatchError` even once the query worked.
+- **`Mora.Bidding.place_bids/1` nests the bid under `:bid` but the auction expected
+  flat bids**, so `normalize_bids/1` hit its `raise "unknown bid type"` fallback.
+- **`AudienceFilter.qualify_one/4` dropped every ad with no `target_spec`**, so all
+  untargeted campaigns would have been served nothing.
+- **The keyword/category recall queries targeted `keywords` and `categories`, which
+  the index mapping never declared** — those two recall types could never match.
+- **`Mora.ChRepo.SignalCxr` inserted rows with `id: nil`**; ClickHouse does not enforce
+  `null: false` on MergeTree, so this failed silently rather than loudly.
+- **`test/common/lru_cache_test.exs` was flaky** (~1 in 3 runs): `all/1` is backed by
+  `Map.to_list/1` and the test asserted a strict order.
+- **Credo 1.7.11 crashes on any sigil under Elixir 1.20.** Bumped to 1.7.19.
+
+---
+
+## A. Critical blockers
+
+The pipeline cannot return a real ad from real data. Each of these fires in sequence
+down the request path.
+
+### A1. `slots` is dropped, so the auction raises `KeyError`
+
+`lib/mora_api/controllers/ad_serve.ex:53-70` builds a pipeline containing `slots` (it is
+a required field of `AdServeBody`), and `Recall` preserves it. But `Auction.do_auction/1`
+(`lib/auction/auction.ex:6`) destructures only `%{id:, ads_biddings:, auction_type:}` and
+calls:
+
+```elixir
+do_gsp_auction(%{id: id, bids: ads_biddings})   # slots never passed
+```
+
+`GSP.do_second_price_auction` then calls `Enum.take(length(req.slots))`
+(`lib/auction/algorithm/gsp.ex:31`) → **`KeyError` on any request that recalls ≥1 ad.**
+
+The tests pass only because `test/mora_api/controllers/ad_serve_test.exs` mocks the
+search to return zero hits, hitting the `bids: []` early-return clause. The identical
+bug exists in `AuctionServerWorker.do_gsp_auction/1`
+(`lib/auction/auction_server_worker.ex:66-75`).
+
+### A2. `Planner.plan/1` can never match a real recalled ad
+
+`lib/bidding/planner.ex` matches on `%{aid: aid, bidding: %{cpm: cpm}}`. But:
+
+- OpenSearch documents are keyed by **`ad_ad_id`**, and the mapping
+  (`lib/mora/opensearch.ex:10-27`) has **no `aid` field**.
+- There is **no `bidding` field** in the mapping either.
+
+Every recalled ad falls through all six `plan/1` clauses → `FunctionClauseError`,
+taking down the whole request. The bid → auction chain is unreachable with real data.
+`test/bidding/planner_test.exs` passes because it hand-builds the `%{aid:, bidding:}`
+shape that the system never actually produces.
+
+### A3. `AudienceUserContext.user_fns/0` references a nonexistent column
+
+`lib/recall/audience_user_context.ex:29-38` declares:
+
+```elixir
+"age_between" => {fn ctx, from, to -> Map.get(ctx, "age") >= from ... end, ["age"]}
+```
+
+`ad_users` has **`age_min` / `age_max`**, not `age`
+(`priv/repo/migrations/20250423053101_create_ad_user_table.exs:13-14`). The compiled
+attribute list `["age"]` is passed into `map(u, ^attrs)` in SQL → Postgres error
+`column ad_users.age does not exist`.
+
+Consequences: age targeting can never work, and **any** campaign whose
+`audience_target` mentions `age_between` fails the entire request. Also `"male"`
+compares against the atom `:male` while the DB column stores a string, so gender
+targeting never matches.
+
+### A4. Redis context keys are never seeded, so the first cpc or cpa bid hard-raises
+
+`Mora.Auction.Context.get_system_context/1` (`lib/auction/context.ex:63-78`) does:
+
+```elixir
+case Redix.get_float(get_key_system_ctr()) do
+  {:ok, ctr} -> ctr
+  {:error, _} -> raise "System CTR not found"
+end
+```
+
+`Auction.do_auction` → `normalize_bids` → `genfn_bid(:cpc/:cpa, bid)` hits this on the
+**first** cpc or cpa bid. There is no bootstrap task and no seed — both
+`priv/repo/seeds.exs` and `priv/ch_repo/seeds.exs` contain only comments.
+
+Result: every cpc/cpa auction returns 500 on a fresh environment.
+
+`Mora.Recall.RuntimeParams.get_recall_batch_size!()` has the same problem — the Redis key
+`mora:recall:batch_size` is only ever set by `test/support/runtime_params_helper.ex`.
+
+### A5. `Mora.Measurement.Ad` is entirely stubbed
+
+`lib/measurement/ad.ex` returns hardcoded constants:
+
+| Function | Returns |
+|---|---|
+| `query_current_bid(_, :cpm)` | `0.5` |
+| `query_current_bid(_, :cpc)` | `0.03` |
+| `query_current_bid(_, :cpa)` | `0.00065` |
+| `query_spent(_, _, _)` | `10.0` |
+
+Pacing therefore always multiplies by `expected_spent / 10.0`. **There is no spend store
+anywhere in the system** — budget control is entirely fictional.
+
+### A6. Nothing populates the OpenSearch index
+
+This is the biggest gap. `mix mora.ensure_general_ads_index` creates the index and
+mappings; `mix mora.update_general_ads_index` re-runs the same `ensure_index_mappings!/0`
+call. **Neither writes a single document.**
+
+There is no:
+- CDC / outbox / change-data-capture feed from Postgres to OpenSearch
+- admin or ingestion API to create publishers, campaigns, creatives or ads
+- seed data (both seed files are comment-only)
+- backfill or reindex job
+
+Recall will always return zero results against real data, and no amount of fixing A1–A5
+will change that.
+
+### A7. The ad response is unusable even on success
+
+`AdServe.index` (`lib/mora_api/controllers/ad_serve.ex:66-70`) returns the **raw internal
+pipeline map** — including `recall_query`, `ads_recalled`, and internal bid objects —
+serialized straight to the caller.
+
+Missing: a render layer. There is no creative selection, no impression/click tracking
+URLs built from `track_id`, no slot→ad assignment, no `ad_type`. A real ad server returns
+renderable creatives. The declared OpenAPI response is also
+`%OpenApiSpex.Schema{}` with no `type` set, so the contract is effectively unspecified.
+
+---
+
+## B. Correctness bugs
+
+### B1. Slot filtering is AND, not OR
+
+`OpensearchSearcher.build_slots_term_query/2` (`lib/recall/opensearch_searcher.ex:66-77`)
+appends one `term` clause **per slot** into the single `must` array:
+
+```elixir
+must = must ++ [%{"term" => %{"slots" => slot}}]   # for every slot, recursively
+```
+
+Requesting slots `[a, b]` therefore requires an ad to have **both**. For multi-slot
+inventory recall you want `should` with `minimum_should_match: 1`. This silently
+under-recalls, and is invisible with single-slot requests.
+
+### B2. `from`/`size` pagination without `sort` is non-deterministic
+
+`build_final_query` (`lib/recall/opensearch_searcher.ex:47-53`) sets
+`"from" => start, "size" => batch_size` with **no `sort` clause**. Without a stable sort,
+deep pages will duplicate and drop hits. Recall returns inconsistent results run to run
+and budget gets misallocated. Should be `search_after` on a stable key
+(`_score` + `ad_ad_id` tiebreaker) or a proper scroll/PIT.
+
+### B3. `AdCampaign` schema references undefined modules
+
+`lib/data/repo/ad_campaign.ex:14,19`:
+
+```elixir
+belongs_to :publisher, Mora.AdPublisher, ...     # should be Mora.Repo.AdPublisher
+belongs_to :ad_account, Mora.AdAccount, ...      # should be Mora.Repo.AdAccount
+```
+
+Neither `Mora.AdPublisher` nor `Mora.AdAccount` exists. These associations are dead —
+Ecto will raise if the schema is ever actually loaded, and the ad hierarchy in Postgres
+cannot be traversed in Elixir.
+
+### B4. `AudienceFilter.qualify_one/4` has a shadowed clause
+
+`lib/recall/audience_filter.ex:41` declares `qualify_one/3` (`_ad, _user_id, _session_id`)
+while the real clause is `qualify_one/4`. Dead code; the arity mismatch hides the
+intended contract.
+
+### B5. `query_session_data/3` is a stub
+
+`lib/recall/audience_user_context.ex:20-22` returns `{:ok, %{}}`. Session context is
+never read, so `session_id` in the API contract does nothing at all.
+
+### B6. `Event.index` bypasses the `Cxr` GenServer and may not insert
+
+`lib/mora_api/controllers/event.ex:66` inserts directly via `ChRepo`, while
+`Mora.Signal.Cxr` / `CxrServer` exist specifically to own that path. A grep for
+`Cxr.add_event` finds **no caller in `lib/`** — the GenServer path is entirely dead.
+
+Worse: `SignalCxr.changeset` (`lib/data/ch_repo/signal/cxr.ex:6`) has
+`@primary_key {:id, :string, autogenerate: false}` and `id` is **not** in the cast list,
+so `id` is never populated. Since the ClickHouse migration declares
+`add :id, :string, null: false`, this insert should fail on a non-null constraint —
+worth verifying directly, as it may be the whole event path.
+
+### B7. Two divergent event ingest paths
+
+`Cxr.handle_call` converts the event type with `SignalCxrType.to_int(type)`
+(`lib/signal/cxr/cxr.ex:59`) before storing an int, while the controller path casts the
+raw query param. Same table, two behaviours.
+
+### B8. No frequency capping, no dedup, no per-user limits
+
+Standard requirements for a usable ad server, entirely absent. There is no cap on how
+often one user sees one campaign, and no protection against a retried request
+double-counting spend or impressions.
+
+---
+
+## C. Dead code and config debt
+
+| Item | Location | Note |
+|---|---|---|
+| `Mora.Auction.AuctionServer` | started at `lib/mora/application.ex:19` | **No `lib/` code calls it.** `AdServe` calls `Mora.Auction` directly, so the pool of 5+2 does nothing. Either route the serving path through it or delete it. |
+| `Mora.Signal.Cxr.CxrServer` | `lib/mora/application.ex:20` | Same — no controller uses it (see B6). |
+| `Mora.Auction.SlotWeightGenerator` | `lib/auction/slot_weight_generator.ex` | Grep finds **zero** references outside its own test. Linear/log position weights are never applied. |
+| Kafka / Broadway / `Mora.Pulse` | `mix.exs:70`, `config.exs:82`, `test/support/kafka_helper.ex` | Dependency, config key and test helper all exist. **No Broadway pipeline, no producer, no consumer anywhere in `lib/`.** |
+| `Axon` / `ExLA` | `mix.exs:97-98` | Declared, zero usage. Intended for the later ML phase — consider removing until then to cut build time. |
+| `.github/workflows/ci-workflows.yml` | — | **0 bytes.** No CI at all. |
+| `priv/repo/seeds.exs`, `priv/ch_repo/seeds.exs` | — | Comments only (root cause of A4, A6). |
+| `lib/mora_web/controllers/page_html/home.html.heex` | — | Stock Phoenix splash page. |
+| `browser/pixel_sdk/index.mjs` | — | Points at `https://your-tracking-endpoint.com/pixel`; not bundled or served. |
+| Duplicate `Logger.error` + `IO.puts` | `lib/mora_api/controllers/ad_serve.ex:80` | Same stacktrace printed twice. |
+| ClickHouse `order_by: tuple()` | `priv/ch_repo/migrations/20250407055553_create_signal_table.exs:8` | Sort key of `tuple()` with no elements is almost certainly not what was intended and will hurt query performance. |
+
+---
+
+## D. Missing production infrastructure
+
+**Deployability**
+- No `bin/`, no Dockerfile, no release config. `mix phx.gen.release` was never run, so
+  despite the full prod block in `config/runtime.exs:1-90` there is no deployable
+  artifact.
+
+**Observability**
+- No health or readiness endpoints for load-balancer / k8s probes.
+- `MoraWeb.Telemetry` is the stock scaffold. No metrics for auction latency, recall
+  size, win rate, pacing multiplier, or auction error rate.
+- No structured logging with `request_id` / `adp_id` / `track_id` correlation.
+
+**Security & abuse**
+- No rate limiting on `/ad_serve` (highest-value, most abusable endpoint) or `/event`.
+- No CORS on the event pixel, which a browser SDK must call cross-origin.
+- Token format has no TTL and no rotation story.
+- ClickHouse password `mora` and OpenSearch creds `admin/admin` are hardcoded in
+  `docker-compose.yml` and `config.exs:70-96`. Only `ENCRYPTION_KEY`, `DATABASE_URL` and
+  `SECRET_KEY_BASE` are env-driven.
+
+**Correctness / ops**
+- No ad-request id or idempotency guard (ties into B8).
+- No partitioning or retention policy on the ClickHouse `signal_cxr` table, which will
+  grow without bound.
+- No index aliasing, so reindexing the OpenSearch index requires downtime.
+
+**Structural**
+- Ad serving and event ingest share one process, one release and one scaling profile.
+  Under D1 these become separate umbrella apps (`mora`, `mora_pixel`) over a shared
+  `mora_core`, with Kafka between the pixel producer and consumer. This also gives the
+  budget ledger (D2) a clean ingest path.
+- No transactional store for spend — the root cause of A5. Under D2 Postgres holds an
+  authoritative `ad_spend_ledger` + reservation table, and ClickHouse receives an
+  analytics copy that is never read for a budget decision.
+
+---
+
+## Summary table
+
+| ID | Severity | Issue |
+|---|---|---|
+| A1 | 🔴 | `slots` dropped → `KeyError` in auction |
+| A2 | 🔴 | `Planner` shape mismatch with real ad docs |
+| A3 | 🔴 | `age_between` targets a nonexistent `age` column |
+| A4 | 🔴 | Redis context keys unseeded → `raise` on first cpc/cpa bid |
+| A5 | 🔴 | `Mora.Measurement.Ad` fully stubbed; no spend store |
+| A6 | 🔴 | No code path writes to the OpenSearch index |
+| A7 | 🔴 | Response is a raw internal debug dump |
+| B1 | 🟠 | Slot filter is AND, should be OR |
+| B2 | 🟠 | Unstable `from`/`size` pagination |
+| B3 | 🟠 | `AdCampaign` references undefined modules |
+| B4 | 🟡 | Shadowed `qualify_one/3` clause |
+| B5 | 🟡 | Session context stubbed |
+| B6 | 🟠 | Event path dead + `id` never set |
+| B7 | 🟡 | Two divergent event ingest paths |
+| B8 | 🟠 | No frequency capping or dedup |
+| D | 🟡 | No CI, no release, no health checks, no rate limiting |
+| D1 | — | Pixel path not split from serving (decision made) |
+| D2 | — | No authoritative budget ledger (decision made) |
+
+Continue to [roadmap.md](roadmap.md) for the plan to resolve these.

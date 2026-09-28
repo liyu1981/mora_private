@@ -111,6 +111,10 @@ config :mora, Mora.OpenSearch,
   username: "admin",
   password: "admin"
 
+# Secret used to sign tracking URLs (HMAC-SHA256). Dev/test only — production reads
+# TRACKING_SECRET from the environment, see runtime.exs.
+config :mora, :tracking_secret, "dev_tracking_secret_do_not_use_in_production"
+
 # configure Cloak, only for dev/test, see runtime.exs for overrides
 config :mora, Mora.Vault,
   ciphers: [

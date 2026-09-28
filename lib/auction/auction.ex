@@ -1,27 +1,59 @@
 defmodule Mora.Auction do
-  alias Mora.Auction.Context
   alias Mora.Auction.Algorithm.GSP
   alias Mora.Auction.Algorithm.VCG
+  alias Mora.Auction.Context
+  alias Mora.Auction.Contract
 
-  def do_auction(%{id: id, ads_biddings: ads_biddings, auction_type: auction_type} = pipeline) do
+  @doc """
+  Runs the auction over the bids in `pipeline` and returns the pipeline with
+  `:auction_results` populated.
+
+  `slots` must reach the auction: GSP caps the number of winners at the slot count and
+  VCG prices each winner against the slot CTRs, so dropping it raises `KeyError`
+  whenever at least one ad is recalled.
+  """
+  def do_auction(
+        %{id: id, ads_biddings: ads_biddings, auction_type: auction_type} = pipeline
+      ) do
     results =
       case auction_type do
-        "gsp" -> do_gsp_auction(%{id: id, bids: ads_biddings})
-        "vcg" -> do_vcg_auction(%{id: id, bids: ads_biddings})
+        "gsp" -> do_gsp_auction(build_request(id, ads_biddings, pipeline))
+        "vcg" -> do_vcg_auction(build_request(id, ads_biddings, pipeline))
         _ -> raise ArgumentError, "wrong auction type #{auction_type}"
       end
 
     pipeline |> Map.put(:auction_results, results)
   end
 
+  @doc "Builds the auction request, normalizing the pipeline's slot ids."
+  def build_request(id, ads_biddings, pipeline) do
+    %{
+      id: id,
+      bids: Enum.map(ads_biddings, &to_bid/1),
+      slots: Contract.normalize_slots(Map.get(pipeline, :slots))
+    }
+  end
+
+  # `Mora.Bidding.place_bids/1` returns the ad with its bid nested under `:bid`, but
+  # the auction algorithms expect flat bids. The originating ad rides along on the bid
+  # as `:ad` so the renderer can use the winning ad's creative and landing spec.
+  defp to_bid(%{bid: bid} = ad) when is_map(bid), do: Map.put(bid, :ad, ad)
+  defp to_bid(bid) when is_map(bid), do: bid
+
   def do_gsp_auction(req) do
-    normalized_req = %{req | bids: normalize_bids(req.bids)}
-    GSP.do_auction(normalized_req)
+    GSP.do_auction(normalize_request(req))
   end
 
   def do_vcg_auction(req) do
-    normalized_req = %{req | bids: normalize_bids(req.bids)}
-    VCG.do_auction(normalized_req)
+    VCG.do_auction(normalize_request(req))
+  end
+
+  defp normalize_request(req) do
+    %{
+      req
+      | bids: normalize_bids(req.bids),
+        slots: Contract.normalize_slots(Map.get(req, :slots))
+    }
   end
 
   def normalize_bids(bids) do

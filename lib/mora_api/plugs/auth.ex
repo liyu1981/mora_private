@@ -1,6 +1,7 @@
 defmodule MoraApi.Plugs.Auth do
   import Plug.Conn
 
+  alias Mora.Tracking
   alias MoraApi.Common.ApiToken
 
   def init(opts), do: opts
@@ -8,7 +9,6 @@ defmodule MoraApi.Plugs.Auth do
   def call(conn, _opts) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token] ->
-        # TODO: add more validation logic here, e.g., checking if token is valid
         case ApiToken.validate_token(token) do
           {:ok, %{"adp_id" => adp_id, "source_id" => source_id}} ->
             conn
@@ -23,9 +23,34 @@ defmodule MoraApi.Plugs.Auth do
         end
 
       _ ->
-        conn
-        |> send_resp(401, "Unauthorized")
-        |> halt()
+        # A tracking pixel is fired from an <img src>, so it cannot carry an
+        # Authorization header. Those requests authenticate with the HMAC signature
+        # that Mora.Render puts in every tracking URL instead.
+        case signed_request(conn) do
+          {:ok, adp_id, source_id} ->
+            conn
+            |> assign(:mora_adp_id, adp_id)
+            |> assign(:mora_source_id, source_id)
+
+          :error ->
+            conn
+            |> send_resp(401, "Unauthorized")
+            |> halt()
+        end
+    end
+  end
+
+  # Accepts `?adp_id=..&source_id=..&target_id=..&type=..&timestamp=..&sig=..`
+  defp signed_request(conn) do
+    params = conn.query_params
+
+    with sig when is_binary(sig) <- params["sig"],
+         adp_id when is_binary(adp_id) <- params["adp_id"],
+         source_id when is_binary(source_id) <- params["source_id"],
+         true <- Tracking.verify(params, sig) do
+      {:ok, adp_id, source_id}
+    else
+      _ -> :error
     end
   end
 end

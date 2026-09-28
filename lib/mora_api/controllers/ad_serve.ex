@@ -35,9 +35,7 @@ defmodule MoraApi.Controllers.AdServe do
           conn,
         _params
       ) do
-    # TODO: fill this place with real impl
-
-    [adp_id] = ApiUtil.try_get_auth_params(conn, [:mora_adp_id])
+    [adp_id, source_id] = ApiUtil.try_get_auth_params(conn, [:mora_adp_id, :mora_source_id])
 
     init_pipeline =
       Map.from_struct(body_params)
@@ -51,9 +49,10 @@ defmodule MoraApi.Controllers.AdServe do
       |> Mora.Bidding.place_bids()
       |> Mora.Auction.do_auction()
 
+    # the caller gets a renderable ad response, not the internal pipeline
     conn
     |> put_status(:ok)
-    |> json(pipeline)
+    |> json(Mora.Render.render(pipeline, base_url: base_url(conn), source_id: source_id))
   rescue
     e in KeyError ->
       Logger.error("Key Error: #{Exception.format(:error, e, __STACKTRACE__)}")
@@ -62,10 +61,22 @@ defmodule MoraApi.Controllers.AdServe do
 
     e ->
       Logger.error("Ad serve error: #{Exception.format(:error, e, __STACKTRACE__)}")
-      IO.puts("Ad serve error: #{Exception.format(:error, e, __STACKTRACE__)}")
 
       conn
       |> put_status(:internal_server_error)
       |> json(%{error: "Internal server error"})
+  end
+
+  # Tracking URLs are site-relative unless the request says otherwise, which is what
+  # the bundled pixel SDK expects.
+  defp base_url(%Plug.Conn{} = conn) do
+    case get_req_header(conn, "x-forwarded-proto") do
+      [proto | _] ->
+        host = conn |> get_req_header("host") |> List.first()
+        "#{proto}://#{host}"
+
+      [] ->
+        nil
+    end
   end
 end
