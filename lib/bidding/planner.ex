@@ -27,15 +27,15 @@ defmodule Mora.Bidding.Planner do
   end
 
   def plan(%{aid: aid, bidding: %{budget: budget, time_range: tr, cost_bias: :cpm}} = ad) do
-    Map.put(ad, :bid, %{id: aid, cpm: Pacing.compute(:cpm, {aid, slot_id(ad), budget, tr, :cpm})})
+    Map.put(ad, :bid, %{id: aid, cpm: Pacing.compute({aid, slot_id(ad), budget, tr, :cpm})})
   end
 
   def plan(%{aid: aid, bidding: %{budget: budget, time_range: tr, cost_bias: :cpc}} = ad) do
-    Map.put(ad, :bid, %{id: aid, cpc: Pacing.compute(:cpc, {aid, slot_id(ad), budget, tr, :cpc})})
+    Map.put(ad, :bid, %{id: aid, cpc: Pacing.compute({aid, slot_id(ad), budget, tr, :cpc})})
   end
 
   def plan(%{aid: aid, bidding: %{budget: budget, time_range: tr, cost_bias: :cpa}} = ad) do
-    Map.put(ad, :bid, %{id: aid, cpa: Pacing.compute(:cpa, {aid, slot_id(ad), budget, tr, :cpa})})
+    Map.put(ad, :bid, %{id: aid, cpa: Pacing.compute({aid, slot_id(ad), budget, tr, :cpa})})
   end
 
   # The slot a paced ad is spending against: its placement's slot, or the first slot

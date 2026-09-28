@@ -54,6 +54,7 @@ defmodule MoraApi.Controllers.Event do
     params =
       Map.merge(body, query)
       |> Map.merge(%{"adp_id" => adp_id, "source_id" => source_id})
+      |> put_ad_id_in_context()
 
     changeset = SignalCxr.changeset(%SignalCxr{}, params)
 
@@ -62,7 +63,10 @@ defmodule MoraApi.Controllers.Event do
     end
 
     case ChRepo.insert(changeset) do
-      {:ok, _record} ->
+      {:ok, record} ->
+        # the ledger is authoritative for money, so the same event that lands in
+        # ClickHouse also commits the budget held for this impression
+        apply_side_effects(record, params)
         resp_pixel_png(conn)
 
       {:error, reason} ->
@@ -85,6 +89,76 @@ defmodule MoraApi.Controllers.Event do
       conn
       |> put_status(:bad_request)
       |> json(%{error: "unknown error"})
+  end
+
+  # The ad id is not a column on signal_cxr; it travels in the event context so the
+  # budget reconciliation and the frequency cap can use it.
+  defp put_ad_id_in_context(params) do
+    case params["ad_ad_id"] do
+      nil ->
+        params
+
+      ad_ad_id ->
+        context = params["context"] || %{}
+
+        params
+        |> Map.put("context", Map.put(stringify(context), "ad_ad_id", ad_ad_id))
+        |> Map.delete("ad_ad_id")
+    end
+  end
+
+  defp stringify(context) when is_map(context) do
+    Map.new(context, fn {k, v} -> {to_string(k), v} end)
+  end
+
+  defp stringify(_other), do: %{}
+
+  # Impression events turn a budget reservation into spend, and feed the frequency
+  # cap. Failures here are logged and swallowed: the advertiser's budget is already
+  # held, and a budget accounting error must not fail the caller's tracking pixel.
+  defp apply_side_effects(record, params) do
+    case SignalCxrType.to_atom(record.type) do
+      :impression -> commit_impression(record, params)
+      _other -> :ok
+    end
+  rescue
+    e ->
+      Logger.error("Budget accounting failed for event: #{Exception.message(e)}")
+      :ok
+  end
+
+  defp commit_impression(record, params) do
+    user_id = params["user_id"] || record.user_id
+
+    case Mora.Budget.commit(%{
+           ad_ad_id: ad_ad_id_for(record),
+           adp_id: record.adp_id,
+           source_id: record.source_id,
+           track_id: record.target_id,
+           user_id: user_id,
+           kind: :impression
+         }) do
+      {:ok, :committed} ->
+        if is_binary(user_id) and is_binary(ad_ad_id_for(record)) do
+          Mora.Budget.FrequencyCap.record_impression(
+            record.adp_id,
+            ad_ad_id_for(record),
+            user_id
+          )
+        end
+
+      {:error, reason} ->
+        Logger.error("Failed to commit budget for track #{record.target_id}: #{inspect(reason)}")
+    end
+  end
+
+  # The event carries the track id, which is how the reservation is found. The ad id
+  # travels in the event context so the frequency cap and reconciliation have it.
+  defp ad_ad_id_for(record) do
+    case record.context do
+      %{} = context -> context["ad_ad_id"] || context[:ad_ad_id]
+      _ -> nil
+    end
   end
 
   defp resp_pixel_png(conn) do

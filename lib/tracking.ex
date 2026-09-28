@@ -9,7 +9,9 @@ defmodule Mora.Tracking do
   endpoint verifies before accepting the event.
   """
 
-  @signed_fields ["adp_id", "source_id", "target_id", "type", "timestamp"]
+  # ad_ad_id is signed so a caller cannot attribute an impression to another ad,
+  # which would let it burn that advertiser's budget.
+  @signed_fields ["adp_id", "source_id", "ad_ad_id", "target_id", "type", "timestamp"]
 
   @doc "The fields covered by the signature."
   @spec signed_fields() :: [String.t()]

@@ -64,6 +64,10 @@ defmodule Mora.Render do
   defp render_bid(%{bid: bid, cost: cost, track_id: track_id}, base_url, identity, context) do
     ad = Map.get(bid, :ad) || %{}
 
+    # the ad id is carried so the budget reconciliation and the frequency cap can
+    # attribute the impression
+    context = Map.put(context, :ad_ad_id, Map.get(bid, :id))
+
     %{
       "ad_id" => Map.get(bid, :id),
       "campaign_id" => Map.get(ad, :ad_campaign_id),
@@ -124,6 +128,7 @@ defmodule Mora.Render do
         "timestamp" => DateTime.truncate(DateTime.utc_now(), :second) |> DateTime.to_iso8601()
       }
       |> Map.merge(identity)
+      |> put_present("ad_ad_id", Map.get(context, :ad_ad_id))
       |> put_present("user_id", Map.get(context, :user_id))
       |> put_present("session_id", Map.get(context, :session_id))
 

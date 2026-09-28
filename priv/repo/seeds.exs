@@ -228,4 +228,31 @@ end
 
 IO.puts("  users      #{Enum.map_join(users, ", ", & &1.user_id)}")
 
+# --- budgets -------------------------------------------------------------------
+# Budget control is opt-in per ad: an ad with no cap row is not budget controlled.
+# These are daily caps in currency units; Mora.Budget stores them as integer micros.
+
+budgets = [
+  %{ad_ad_id: "ad_iphone_1", cap_amount: 100.0},
+  %{ad_ad_id: "ad_iphone_2", cap_amount: 100.0},
+  %{ad_ad_id: "ad_iphone_3", cap_amount: 100.0},
+  %{ad_ad_id: "ad_washer_1", cap_amount: 50.0}
+]
+
+alias Mora.Budget
+
+for b <- budgets do
+  {:ok, _} =
+    Budget.set_cap(%{
+      ad_ad_id: b.ad_ad_id,
+      adp_id: adp_id,
+      cap_amount: b.cap_amount,
+      currency: "USD",
+      # re-seeding starts the local ledger over
+      reset: true
+    })
+end
+
+IO.puts("  budgets    #{Enum.map_join(budgets, ", ", &"#{&1.ad_ad_id}=#{&1.cap_amount}")}")
+
 IO.puts("\n✅ Seed complete. Next: mix mora.bootstrap && mix mora.index_ads")

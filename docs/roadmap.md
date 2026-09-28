@@ -148,21 +148,56 @@ B5 is the one item deliberately left open: there is no session store to read, so
 
 ## Phase 2: Authoritative budget ledger
 
-*Estimated: 3–4 days*
+*Estimated: 3-4 days*
 
-This is what turns Mora from an auction demo into an ad server. Implements [D2](#d2-postgres-is-the-authoritative-budget-ledger).
+**Status: complete.** Spend is enforced end to end: a serve holds budget, an
+impression converts the hold to spend, and nothing can be overspent.
+
+This is what makes Mora an ad server rather than an auction demo. See
+[roadmap.md D2](roadmap.md#d2-postgres-is-the-authoritative-budget-ledger) for why
+Postgres is the authority.
 
 | # | Task | Fixes |
 |---|---|---|
 | 15 | **Schema.** Normalize budgets out of the `:map` columns into real tables: `ad_budget` (campaign total + currency + timezone), `ad_budget_daily_cap` (`ad_ad_id`, `day`, `cap`, index on `(ad_ad_id, day)`), `ad_spend_ledger` (append-only: `id`, `ad_ad_id`, `ad_campaign_id`, `adp_id`, `slot_id`, `amount`, `kind` `:impression`/`:click`, `occurred_at`, `source_id`, `track_id`), `ad_spend_reservation` (`id`, `ad_ad_id`, `slot_id`, `estimated_amount`, `status`, `expires_at`, unique on auction request id). Indexes on `(ad_ad_id, occurred_at)` and `(ad_campaign_id, occurred_at)`. | [A5](audit.md#a5-morameasurementad-is-entirely-stubbed) |
-| 16 | **Reserve on win.** At auction time, a winning bid inserts a reservation row keyed by the auction request id. `Budget.available/1` = daily cap − `sum(ledger)` − `sum(active reservations)`, computed with a single atomic `UPDATE ... WHERE spent + pending < cap` (or `SELECT ... FOR UPDATE`) to avoid the read-then-write race between concurrent requests. Ads at zero availability are dropped from the candidate set before bidding. | [A5](audit.md#a5-morameasurementad-is-entirely-stubbed) |
+| 16 | **Reserve on win.** At auction time, a winning bid inserts a reservation row keyed by the auction request id. `Budget.available/1` = daily cap - `sum(ledger)` - `sum(active reservations)`, computed with a single atomic `UPDATE ... WHERE spent + pending < cap` (or `SELECT ... FOR UPDATE`) to avoid the read-then-write race between concurrent requests. Ads at zero availability are dropped from the candidate set before bidding. | [A5](audit.md#a5-morameasurementad-is-entirely-stubbed) |
 | 17 | **Commit on impression.** The `mora_pixel` consumer converts a matching reservation into a `ad_spend_ledger` row and releases the reservation in one transaction. Unmatched impressions (no reservation, e.g. a lost retry) write a ledger row directly. A sweeper task expires stale reservations. | [A5](audit.md#a5-morameasurementad-is-entirely-stubbed) |
-| 18 | **Fix pacing math.** `Pacing.compute/3` currently does `expected_spent / spent`, which explodes as `spent → 0`. Add a floor, a max multiplier cap, guard `elapsed > total`, and suppress the bid entirely when over budget rather than dividing by ~0. | Pacing correctness |
+| 18 | **Fix pacing math.** `Pacing.compute/3` currently does `expected_spent / spent`, which explodes as `spent -> 0`. Add a floor, a max multiplier cap, guard `elapsed > total`, and suppress the bid entirely when over budget rather than dividing by ~0. Also guard the flight window. | Pacing correctness |
 | 19 | **Replace `Mora.Measurement.Ad`.** Delete the hardcoded stubs; back `query_current_bid/2` and `query_spent/3` with real queries against the tables from #15. | [A5](audit.md#a5-morameasurementad-is-entirely-stubbed) |
 | 20 | **Frequency capping.** Per-user / per-campaign impression counts with a Redis sliding window, checked during recall/bidding. | [B8](audit.md#b8-no-frequency-capping-no-dedup-no-per-user-limits) |
 
-**Exit criterion:** total spend across a campaign can never exceed its cap, and a
-clickhouse outage does not let spend run away.
+**What was built**
+
+| Addition | Purpose |
+|---|---|
+| `ad_budget_daily_cap`, `ad_spend_reservation`, `ad_spend_ledger` | Cap + running totals, outstanding holds, and the append-only record of real spend |
+| `lib/budget.ex` | `reserve` / `commit` / `release` / `sweep_expired` / `record_spend` / `spent_between`, plus integer-micros money conversion |
+| `lib/budget/auction.ex` | `filter_available/2` before the auction, `reserve_winners/2` after it |
+| `lib/budget/frequency_cap.ex` | Redis sliding-window impression cap per (publisher, ad, user) |
+| `lib/budget/sweeper.ex` | Returns holds whose impression never arrived, on a timer |
+| `lib/measurement/ad.ex` | Rewritten against the ledger |
+
+Notes on the design:
+
+- **Money crosses the boundary as integer micros.** The auction computes in floats;
+  repeatedly adding fractional CPM amounts in float drifts. The conversion is
+  `Decimal`-aware, because `sum/1` over a `bigint` comes back from Postgres as a
+  `Decimal`.
+- **The cap is a cache of the ledger, not the record.** The running totals are
+  updated in the same transaction as the write, so the hot path never sums the
+  ledger. The ledger is the durable truth and the two can be reconciled from it.
+- **A cap may only be raised, never silently reset.** Resetting is explicit and
+  closes outstanding reservations in the same transaction, because zeroing the
+  totals while holds are live lets the sweeper decrement them a second time.
+- **Frequency capping is best effort.** A Redis failure returns "under the cap"
+  rather than suppressing a serve: refusing to serve is worse than occasionally
+  over-delivering, and the ledger is what actually prevents overspend.
+- The reservation is unique per `(request_id, ad_ad_id)`, so one ad cannot win two
+  slots in a single request and a retry cannot reserve twice.
+
+**Phase 2 precedes Phase 3 deliberately:** the ledger's write path is fed by the
+Broadway consumer built in Phase 3, so defining the transaction semantics here gives
+that consumer a contract to satisfy rather than letting it invent one.
 
 ---
 

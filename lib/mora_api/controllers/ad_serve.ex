@@ -82,7 +82,13 @@ defmodule MoraApi.Controllers.AdServe do
       init_pipeline
       |> Mora.Recall.recall_ads()
       |> Mora.Bidding.place_bids()
+      # an ad with no budget, or one this user has already been shown too often, is
+      # dropped before the auction rather than winning and then being discarded
+      |> filter_by_budget()
       |> Mora.Auction.do_auction()
+      # reserve after the auction: this is the authoritative check, since the
+      # availability filter is only a read
+      |> reserve_budget()
 
     response = Mora.Render.render(pipeline, base_url: base_url(conn), source_id: source_id)
     Mora.Idempotency.complete(request_key, token, response)
@@ -95,6 +101,19 @@ defmodule MoraApi.Controllers.AdServe do
       # let a failed request be retried rather than replaying its failure
       Mora.Idempotency.release(request_key, token)
       reraise e, __STACKTRACE__
+  end
+
+  defp filter_by_budget(pipeline) do
+    Map.put(
+      pipeline,
+      :ads_biddings,
+      Mora.Budget.Auction.filter_available(pipeline.ads_biddings, pipeline)
+    )
+  end
+
+  defp reserve_budget(pipeline) do
+    results = Mora.Budget.Auction.reserve_winners(pipeline.auction_results, pipeline)
+    Map.put(pipeline, :auction_results, results)
   end
 
   # Tracking URLs are site-relative unless the request says otherwise, which is what

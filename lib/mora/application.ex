@@ -28,6 +28,8 @@ defmodule Mora.Application do
       MoraWeb.Telemetry,
       # Start a worker by calling: Mora.Worker.start_link(arg)
       # {Mora.Worker, arg},
+      # Returns budget held by reservations whose impression never arrived
+      Mora.Budget.Sweeper,
       # Start to serve requests, typically the last entry
       MoraWeb.Endpoint
     ]

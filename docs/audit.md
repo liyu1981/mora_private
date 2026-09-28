@@ -17,9 +17,9 @@ Two architecture decisions are settled and change how several items are resolved
 
 ## Progress
 
-**Phase 0 and Phase 1 are complete.** The pipeline serves a real ad end to end, and
-the recall query and auction are correct. See [roadmap.md](roadmap.md#phase-0-unblock-the-pipeline)
-and [roadmap.md](roadmap.md#phase-1-correctness) for the task lists.
+**Phases 0, 1 and 2 are complete.** The pipeline serves a real ad end to end, the
+recall query and auction are correct, and spend is enforced by an authoritative
+ledger. See [roadmap.md](roadmap.md) for the phase task lists.
 
 | ID | Status |
 |---|---|
@@ -27,21 +27,52 @@ and [roadmap.md](roadmap.md#phase-1-correctness) for the task lists.
 | A2 planner shape mismatch | **fixed** — new `Mora.Auction.Contract` projects OpenSearch hits into the shape the planner matches |
 | A3 targeting a nonexistent column | **fixed** — `age_min`/`age_max` range overlap, gender compared as a string |
 | A4 Redis keys unseeded | **fixed** — `mix mora.bootstrap` (idempotent, `--force` to overwrite) |
-| A5 measurement stubbed | **open** — Phase 2; no spend store yet, so reported cost is still only what the auction computes |
+| A5 measurement stubbed | **fixed** — `Mora.Budget` ledger backs `Mora.Measurement.Ad`; pacing is bounded |
 | A6 nothing populates OpenSearch | **fixed (dev)** — `Mora.Recall.AdsProjector` + `AdsIndexer` + `mix mora.index_ads`; a CDC feed is still Phase 5 |
 | A7 raw pipeline response | **fixed** — new `Mora.Render` returns creatives, landing URLs and signed tracking URLs |
 | B1 slots AND-ed | **fixed** — slots are now a `should` with `minimum_should_match: 1` |
 | B2 unstable `from`/`size` paging | **fixed** — `search_after` over a stable sort, plus a hard result cap |
 | B3 undefined association modules | **fixed** — `Mora.Repo.AdCampaign` / `AdCreative` now point at real modules |
 | B4 shadowed `qualify_one/3` | **fixed** — removed |
-| B5 session context stub | **open** — no session store exists; reserved for Phase 2 frequency capping |
+| B5 session context stub | **open** — no session store exists; reserved for Phase 3 |
 | B6 event id never set | **fixed** — `SignalCxr` autogenerates the id |
 | B7 two ingest paths | **partly** — single changeset; the split into `mora_pixel` is Phase 3 |
-| B8 no dedup / frequency cap | **partly** — idempotency guard added; frequency capping is Phase 2 |
+| B8 no dedup / frequency cap | **fixed** — idempotency guard plus a Redis frequency cap |
 | C: `AuctionServer` pool unused | **fixed** — removed; `Mora.Auction` is the single path and is now tested directly |
 | C: `SlotWeightGenerator` dead | **fixed** — weights now discount the auction price, selected per request |
 | C: CI empty | **open** — Phase 4 |
 | D: deploy / observability / rate limits | **open** — Phase 4 |
+
+### Additional defects found while fixing Phase 2
+
+All of these silently corrupted money rather than failing loudly, and none were
+reachable by the pre-existing tests:
+
+- **`Repo.update_all/2` returns `{count, result}`, not an integer.** Comparing the
+  whole tuple to `1` was always false, so a reservation incremented
+  `reserved_micros` and *then* reported `:insufficient_budget`. That stranded budget
+  with no reservation row to release it — a slow, unbounded budget leak.
+- **`Repo.transaction/2` rolls back when the function returns `{:ok, _}` or
+  `{:error, _}`.** `reserve/1` returned `{:ok, reservation}` from inside the
+  transaction, so it always rolled back and handed back a keyword list instead of a
+  struct.
+- **`set_cap/1` zeroed `reserved_micros` while live reservations still existed.** A
+  budget top-up orphaned those holds, and the sweeper then released them a second
+  time, driving `reserved_micros` to **−3.0**. A cap may now only be raised;
+  resetting is explicit and closes the outstanding reservations in the same
+  transaction.
+- **`sum/1` over a `bigint` returns a `Decimal` in Postgres**, which the micros
+  converter ignored, so every spend total read as `0.0`.
+- **`Mora.Measurement.Ad` and `Mora.Measurement.Ad.query_spent/3` had the same
+  `Decimal` problem**, and pacing therefore read zero spend for every campaign.
+- **`ZCARD` is decoded by Redix as an integer, not a binary**, so
+  `String.to_integer/1` raised inside a blanket rescue and the frequency cap
+  silently reported every user as uncapped.
+- **Ecto's query DSL has no arithmetic operators.** The conditional
+  `cap_micros - spent_micros - reserved_micros >= ?` needs `fragment/1`; without it
+  the budget check silently matched nothing.
+- **`from` takes `update:`, not `set:`** — `set:` is only valid in the `update_all`
+  opts form.
 
 ### Additional defects found while fixing Phase 0
 
@@ -66,7 +97,6 @@ and was hidden because the unit tests mocked the query.
 - **Credo 1.7.11 crashes on any sigil under Elixir 1.20.** Bumped to 1.7.19.
 
 ### Additional defects found while fixing Phase 1
-
 - **`Mora.Bidding.Planner` only planned a paced bid when the ad had a
   `placement.slot_id`.** A budgeted ad without placement raised `FunctionClauseError`
   and took down the whole request; the slot is now resolved from placement, else from
