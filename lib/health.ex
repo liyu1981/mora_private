@@ -17,18 +17,21 @@ defmodule Mora.Health do
   the serving path out of rotation.
   """
 
+  # Every check, and the role that needs it. A check is only required if the running
+  # role depends on it, so a serving node is not taken out of rotation by a Kafka or
+  # ClickHouse problem, and a pixel node is not by an OpenSearch problem.
   @checks [
-    {Mora.Health, :check_postgres, [:postgres, :required]},
-    {Mora.Health, :check_opensearch, [:opensearch, :required]},
-    {Mora.Health, :check_redis, [:redis, :optional]},
-    {Mora.Health, :check_kafka, [:kafka, :optional]},
-    {Mora.Health, :check_clickhouse, [:clickhouse, :optional]}
+    {Mora.Health, :check_postgres, [:postgres, :both, :required]},
+    {Mora.Health, :check_redis, [:redis, :both, :optional]},
+    {Mora.Health, :check_opensearch, [:opensearch, :serving, :required]},
+    {Mora.Health, :check_kafka, [:kafka, :pixel, :optional]},
+    {Mora.Health, :check_clickhouse, [:clickhouse, :pixel, :optional]}
   ]
 
   @doc "The liveness result: this process is up and serving HTTP."
   @spec live() :: map()
   def live do
-    %{status: "ok", service: "mora", time: DateTime.utc_now()}
+    %{status: "ok", service: "mora", mode: Mora.ReleaseMode.mode(), time: DateTime.utc_now()}
   end
 
   @doc """
@@ -40,23 +43,34 @@ defmodule Mora.Health do
   """
   @spec ready() :: map()
   def ready do
-    results = Enum.map(@checks, &run_check/1)
+    # only check what this role actually depends on
+    results = @checks |> Enum.filter(&relevant?/1) |> Enum.map(&run_check/1)
 
     required_ok? = Enum.all?(results, fn r -> r.required == false or r.status == "ok" end)
 
     %{
       status: if(required_ok?, do: "ok", else: "degraded"),
+      mode: Mora.ReleaseMode.mode(),
       time: DateTime.utc_now(),
       checks: Map.new(results, &{&1.name, &1})
     }
   end
+
+  defp relevant?({_module, _fun, [_name, role, _required]}) do
+    role_enabled?(role)
+  end
+
+  defp role_enabled?(:both), do: true
+  defp role_enabled?(:serving), do: Mora.ReleaseMode.serving?()
+  defp role_enabled?(:pixel), do: Mora.ReleaseMode.pixel?()
+  defp role_enabled?(_role), do: true
 
   @doc "The HTTP status readiness should report."
   @spec status_code(map()) :: pos_integer()
   def status_code(%{status: "ok"}), do: 200
   def status_code(_result), do: 503
 
-  defp run_check({module, fun, [name, required]}) do
+  defp run_check({module, fun, [name, role, required]}) do
     started = System.monotonic_time(:microsecond)
 
     {status, detail} =
@@ -74,6 +88,7 @@ defmodule Mora.Health do
       status: status,
       # :required / :optional are both truthy atoms, so this must be an explicit boolean
       required: required == :required,
+      role: to_string(role),
       detail: detail,
       duration_ms: div(System.monotonic_time(:microsecond) - started, 1000)
     }
@@ -108,10 +123,15 @@ defmodule Mora.Health do
 
   @doc false
   def check_kafka do
-    if Process.whereis(Mora.Signal.Producer) do
-      {"ok", "producer running"}
-    else
-      {"error", "event producer not running"}
+    cond do
+      not Mora.ReleaseMode.pixel?() ->
+        {"ok", "not running in this release mode"}
+
+      Process.whereis(Mora.Signal.Producer) ->
+        {"ok", "producer running"}
+
+      true ->
+        {"error", "event producer not running"}
     end
   end
 

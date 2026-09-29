@@ -5,52 +5,63 @@ defmodule Mora.Application do
 
   use Application
 
+  alias Mora.ReleaseMode
+
   @impl true
   def start(_type, _args) do
-    children = [
-      # needed by general encrypt/decrypt functions, like Token
-      Mora.Vault,
-      {Registry, keys: :unique, name: Mora.Registry},
+    :ok = ReleaseMode.validate!()
 
-      # Now Mora related
-      Mora.Redix,
-      Mora.Repo,
-      Mora.ChRepo,
-      # the tracking pixel only publishes here; it never writes to ClickHouse
-      Mora.Signal.Producer,
-      Mora.OpenSearch,
-      # drains the tracking topic: writes the analytics copy and commits the budget
-      # ledger. In a split deployment this belongs to the pixel service, not here.
-      Mora.Signal.Supervisor,
+    children =
+      common() ++ serving_children() ++ pixel_children() ++ web_children()
 
-      # Phoenix related
-      {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: Mora.PubSub},
-
-      # Start the Finch HTTP client for sending emails
-      {Finch, name: Mora.Finch},
-      MoraWeb.Telemetry,
-      # Start a worker by calling: Mora.Worker.start_link(arg)
-      # {Mora.Worker, arg},
-      # Returns budget held by reservations whose impression never arrived
-      Mora.Budget.Sweeper,
-      # Feeds observed CTR/CVR back into bidding
-      Mora.Signal.Feedback,
-      # Start to serve requests, typically the last entry
-      MoraWeb.Endpoint
-    ]
-
-    # See https://hexdocs.pm/elixir/Supervisor.html
-    # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Mora.Supervisor]
     Supervisor.start_link(children, opts)
   end
 
-  # Tell Phoenix to update the endpoint configuration
-  # whenever the application is updated.
-  @impl true
-  def config_change(changed, _new, removed) do
-    MoraWeb.Endpoint.config_change(changed, removed)
-    :ok
+  # Needed by both roles: the budget ledger is authoritative for money, so the pixel
+  # role writes it too, and the vault encrypts tokens on both paths.
+  defp common do
+    [
+      Mora.Vault,
+      {Registry, keys: :unique, name: Mora.Registry},
+      Mora.Redix,
+      Mora.Repo
+    ]
+  end
+
+  # The auction. Deliberately free of Kafka and ClickHouse: an event pipeline outage
+  # must not stop ad serving.
+  defp serving_children do
+    if ReleaseMode.serving?() do
+      [Mora.OpenSearch]
+    else
+      []
+    end
+  end
+
+  # The tracking path: publish on the request, consume into the ledger and the
+  # analytics copy, return stale holds, and feed observed rates back into bidding.
+  defp pixel_children do
+    if ReleaseMode.pixel?() do
+      [
+        Mora.ChRepo,
+        Mora.Signal.Producer,
+        Mora.Signal.Supervisor,
+        Mora.Budget.Sweeper,
+        Mora.Signal.Feedback
+      ]
+    else
+      []
+    end
+  end
+
+  defp web_children do
+    [
+      {DNSCluster, query: Application.get_env(:mora, :dns_cluster_query) || :ignore},
+      {Phoenix.PubSub, name: Mora.PubSub},
+      {Finch, name: Mora.Finch},
+      MoraWeb.Telemetry,
+      MoraWeb.Endpoint
+    ]
   end
 end

@@ -205,13 +205,13 @@ that consumer a contract to satisfy rather than letting it invent one.
 
 *Estimated: 3-4 days*
 
-**Status: complete (behaviour); the deployment split into separate umbrella apps is
-not done.** The request path no longer touches ClickHouse, and the ledger is committed
-by a consumer rather than inline. See the note below.
+**Status: complete.** The request path no longer touches ClickHouse, the ledger is
+committed by a consumer rather than inline, and the pixel path is deployed and scaled
+independently of the auction.
 
 | # | Task | Fixes |
 |---|---|---|
-| 21 | **Restructure into an umbrella.** `apps/mora_core` (SignalCxr schema, `ApiToken`, `Mora.Vault`, shared config), `apps/mora` (serving), `apps/mora_pixel` (events). Move code, keep history readable, verify both releases boot. | [D1](#d1-the-pixel--event-path-is-split-into-its-own-service) |
+| 21 | ~~**Restructure into an umbrella.**~~ **done as release modes** (see below). `apps/mora_core` (SignalCxr schema, `ApiToken`, `Mora.Vault`, shared config), `apps/mora` (serving), `apps/mora_pixel` (events). Move code, keep history readable, verify both releases boot. | [D1](#d1-the-pixel--event-path-is-split-into-its-own-service) |
 | 22 | **Kafka producer.** `mora_pixel` publishes validated events to `mora.signal.cxr` and returns the 1x1 PNG with **no** ClickHouse access on the request path. Keep a bounded in-memory buffer (Broadway producer) so a broker blip degrades rather than fails. | [D](audit.md#d-missing-production-infrastructure) |
 | 23 | **Broadway consumer.** `mora_pixel` drains the topic and materialises both sinks: the authoritative Postgres ledger (Phase 2 #17) and the ClickHouse analytics copy. Exactly-once-ish via idempotent writes keyed on the event id. | [D](audit.md#d-missing-production-infrastructure) |
 | 24 | **Retire the old signal code.** Delete `Mora.Signal.Cxr` / `CxrServer` poolboy GenServers and the `Mora.ChRepo` write from the serving app entirely. Fix the ClickHouse `order_by: tuple()` sort key while the table is still small. | [B6](audit.md#b6-eventindex-bypasses-the-cxr-genserver-and-may-not-insert), [C](audit.md#c-dead-code-and-config-debt) |
@@ -252,13 +252,28 @@ Notes on the design:
   events are gone. That is fine in development and is a deliberate migration in a
   real deployment, where the events would already live in the pixel service.
 
-**What is not done:** task 21, the umbrella extraction. The two processes are still
-one application, so the pixel path cannot yet be deployed or scaled independently.
-The code is arranged for it — `Mora.Signal.Supervisor` supervises only the consumer,
-`Mora.Signal.Producer` only the producer, and the event controller writes nothing
-analytical — so the split is a move of files and two `mix.exs`, not a redesign. It was
-left out because it is a wide mechanical change that touches every test, and doing it
-without a green baseline to fall back on would risk the budget work that precedes it.
+**How the split was delivered: `MORA_RELEASE_MODE`, not an umbrella.** The roadmap
+originally said three apps. Release modes give the operational goal directly — two
+nodes of one image, differing only in an env var, each deployed, scaled and failed
+independently — without a wide mechanical change that touches every test:
+
+```
+MORA_RELEASE_MODE=serving   # the auction. Postgres, OpenSearch, Redis. No Kafka, no
+                            # ClickHouse: an event outage cannot stop ad serving
+MORA_RELEASE_MODE=pixel     # the pixel endpoint, consumer, sweeper, CTR/CVR loop.
+                            # No OpenSearch: it never recalls
+MORA_RELEASE_MODE=all       # both; the local default
+```
+
+`Mora.ReleaseMode` decides what starts and `MoraApi.Plugs.ReleaseScope` refuses routes
+outside the role with a 404 *before* authentication, so the refusal is independent of
+credentials. `Mora.Health` gates readiness on the dependencies that role actually has.
+
+**What remains of task 21: the umbrella.** Code-level isolation is still valuable — a
+`mora_core` / `mora_pixel` split would make it a compile error rather than a config
+error for the serving app to reach for the event pipeline. Release modes deliver the
+*operational* split; the umbrella would deliver *build-time* enforcement. It is left as
+a follow-up because it is a wide mechanical change touching every test.
 
 ## Phase 4: Production readiness
 

@@ -15,6 +15,23 @@ Two architecture decisions are settled and change how several items are resolved
 
 ---
 
+### The consumer had never worked under Broadway
+
+`Mora.Signal.Consumer.handle_message/3` returned the *context* (the third argument,
+which Broadway passes as `:context_not_set`) instead of the `Broadway.Message`.
+Broadway requires the message back, so it rejected every message. The unit tests passed
+because they called the function directly and asserted it returned what they passed in —
+they never exercised Broadway itself, so the contract the pipeline enforces was
+untested. The consumer now returns the message, and the tests assert that explicitly.
+
+### `String.to_existing_env/2` does not exist
+
+It was in `config/runtime.exs` inside the `config_env() == :prod` block, so neither
+`mix compile`, `mix test`, nor `mix release` ever evaluated it — only a *boot* would.
+The release built and its health checks passed while the line was broken, because I
+checked the build rather than booting. The release now boots as both roles with the
+line corrected.
+
 ### Credo had never been enforced
 
 `mix credo --strict` had **never passed** in this repository. The audit noted Credo
@@ -29,8 +46,10 @@ have to exist as real clauses.
 
 ## Progress
 
-**Phases 0–2 are complete, Phase 3's behaviour is, Phase 4 is, and Phase 5's growth
-items are.** Mora serves a real
+**Phases 0–5 are complete.** The pipeline serves a real ad end to end, spend is
+enforced by an authoritative ledger, the tracking pixel is off the request path and
+runs as an independent node, the release builds and boots in two roles, and CI is green
+end to end. Mora serves a real
 ad end to end, spend is enforced by an authoritative ledger, the tracking pixel no
 longer touches ClickHouse, the release builds and boots, CI runs, and tenant isolation
 is enforced. See [roadmap.md](roadmap.md) for the phase task lists.
@@ -61,11 +80,12 @@ application. That is task 21 and is called out in
 | C: `SlotWeightGenerator` dead | **fixed** — weights now discount the auction price, selected per request |
 | C: CI empty | **open** — Phase 4 |
 | D: rate limits | **fixed** — per-publisher token buckets on both public endpoints |
-| D: pixel path separated | **partly** — off the request path and independently scalable in code; the deployment split is Phase 3 task 21 |
+| D: pixel path separated | **fixed** — `MORA_RELEASE_MODE=serving\|pixel` runs the two paths as independent nodes, each with its own readiness scope and route set |
 | D: deploy / observability | **fixed** — release builds and boots, health probes, custom metrics, real CI, all credentials env-driven |
 | D: secrets & tenancy | **fixed** — tokens expire, production tokens enforced in prod, `adp_id` part of every ledger lookup |
 | D: CI was 0 bytes | **fixed** — real workflow; see the note below |
 | D: unbounded growth | **fixed** — ClickHouse TTL and a ledger rollup |
+| D: build-time isolation | **open** — release modes deliver the operational split; an umbrella would make it a compile error rather than a config error |
 | D: reindex downtime | **fixed** — recall searches an alias; 40/40 serves clean during a live reindex |
 
 ### Additional defects found while fixing Phase 4

@@ -172,6 +172,42 @@ ad_users (adp_id PK, user_id PK, age_min, age_max, gender, location,
 
 ---
 
+## Release modes
+
+Mora ships one release that runs two roles, selected by `MORA_RELEASE_MODE`. This is
+how the pixel path is deployed separately from the auction (see
+[roadmap.md D1](roadmap.md#d1-split-the-pixel-and-event-path-into-its-own-service)):
+
+| Role | Starts | Refuses |
+|---|---|---|
+| `serving` | Vault, Registry, Redix, Repo, OpenSearch, Phoenix | `/api/event` |
+| `pixel` | Vault, Registry, Redix, Repo, ChRepo, Producer, Consumer, Sweeper, Feedback, Phoenix | `/api/ad_serve` |
+| `all` | everything (the local default) | nothing |
+
+The independence is deliberate, not incidental: a serving node **does not start** a Kafka
+consumer or a ClickHouse repository, so an event pipeline outage cannot take ad serving
+down, and a pixel node does not start OpenSearch because it never recalls.
+
+Three places implement it:
+
+- `Mora.ReleaseMode` — resolves the role and validates the configured value, so an
+  unknown mode fails loudly instead of half-running
+- `Mora.Application` — conditions the supervision tree on the role
+- `MoraApi.Plugs.ReleaseScope` — 404s a route outside the role. It runs *before*
+  authentication, so the refusal is independent of credentials and a token is not
+  decrypted to find out
+- `Mora.Health` — gates readiness on the dependencies that role actually has
+
+The budget ledger is what makes the split interesting: the **serving** node reserves at
+auction time, and the **pixel** node's consumer commits that hold when the impression
+arrives. One Postgres transaction, two processes. Verified:
+
+| stage | spent | reserved |
+|---|---|---|
+| baseline | 10.0 | 2.5 |
+| serve on the serving node | 10.0 | 5.0 |
+| pixel fired at the pixel node | 12.5 | 2.5 |
+
 ## Supervision tree
 
 `lib/mora/application.ex:12-35`

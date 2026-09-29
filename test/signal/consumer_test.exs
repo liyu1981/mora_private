@@ -47,6 +47,8 @@ defmodule Mora.Signal.ConsumerTest do
   end
 
   test "an impression commits the reserved budget" do
+    expect = message(impression())
+
     {:ok, _reservation} =
       Budget.reserve(%{
         ad_ad_id: @ad,
@@ -56,7 +58,9 @@ defmodule Mora.Signal.ConsumerTest do
         amount: 1.5
       })
 
-    assert meta() == Consumer.handle_message(:default, message(impression()), meta())
+    # bound once: impression() embeds utc_now, so building it twice would compare
+    # two different payloads
+    assert expect == Consumer.handle_message(:default, expect, meta())
 
     assert Budget.available_micros(@ad, @adp_id) == 8_500_000
   end
@@ -85,7 +89,7 @@ defmodule Mora.Signal.ConsumerTest do
     bad = %{data: "{not json", metadata: %{topic: "t", partition: 0, offset: 3, key: nil, ts: 0}}
 
     # a crash here would stop the consumer consuming that partition forever
-    assert meta() == Consumer.handle_message(:default, bad, meta())
+    assert bad == Consumer.handle_message(:default, bad, meta())
   end
 
   test "a redelivered impression does not double charge" do
@@ -108,7 +112,9 @@ defmodule Mora.Signal.ConsumerTest do
   end
 
   test "the analytics copy id is derived from the kafka coordinates" do
-    # asserted indirectly: the same coordinates must not raise and must be stable
-    assert meta() == Consumer.handle_message(:default, message(impression(), 42), meta())
+    expect = message(impression(), 42)
+
+    # Broadway requires the message back; returning the context aborts the pipeline
+    assert expect == Consumer.handle_message(:default, expect, meta())
   end
 end

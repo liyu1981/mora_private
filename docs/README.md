@@ -59,8 +59,24 @@ mix mora.index_ads                   # project ads into the recall index
 mix phx.server
 ```
 
-Health: `GET /api/health/live` (liveness) and `GET /api/health/ready` (readiness,
-gated only on Postgres and OpenSearch).
+Health: `GET /api/health/live` (liveness) and `GET /api/health/ready` (readiness, gated
+on the dependencies that role actually has).
+
+### Running the two paths as separate nodes
+
+`MORA_RELEASE_MODE` splits the pixel path from the auction (see
+[architecture.md](architecture.md#release-modes)):
+
+```bash
+MORA_RELEASE_MODE=serving   # the auction; Postgres, OpenSearch, Redis. No Kafka or
+                            # ClickHouse, so an event outage cannot stop ad serving
+MORA_RELEASE_MODE=pixel     # the pixel endpoint, consumer, sweeper, feedback loop.
+                            # No OpenSearch; it never recalls
+```
+
+Two nodes of the same image, deployed and scaled independently. The serving node
+reserves budget at auction time and the pixel node's consumer commits that hold when
+the impression arrives — one Postgres transaction across two processes.
 
 A release builds and boots:
 

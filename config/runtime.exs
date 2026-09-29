@@ -68,11 +68,18 @@ if config_env() == :prod do
     impression_cap: String.to_integer(System.get_env("FREQUENCY_IMPRESSION_CAP", "3")),
     window_seconds: String.to_integer(System.get_env("FREQUENCY_WINDOW_SECONDS", "86400"))
 
+  # Which role this node runs as: "serving" (the auction), "pixel" (the tracking
+  # path), or "all" for a combined node. Two nodes of the same image with different
+  # values deploy and scale independently.
+  config :mora,
+         :release_mode,
+         System.get_env("MORA_RELEASE_MODE", "all")
+
   # Refuse any token that is not a production token. On by default: a development or
   # test token that leaks into a deployment is a credential with no rotation story.
   config :mora,
          :require_production_tokens,
-         String.to_existing_env("REQUIRE_PRODUCTION_TOKENS", "true") == "true"
+         System.get_env("REQUIRE_PRODUCTION_TOKENS", "true") == "true"
 
   # How long a retry of an identical ad request replays the original answer.
   config :mora,

@@ -78,22 +78,25 @@ defmodule Mora.Signal.Consumer do
   end
 
   @impl true
-  def handle_message(_processor, %{data: data} = message, meta) do
+  def handle_message(_processor, %{data: data} = message, _context) do
     case Jason.decode(data) do
       {:ok, payload} ->
-        apply_event(payload, event_id(message, meta))
+        apply_event(payload, event_id(message))
 
       {:error, reason} ->
         # a malformed message is poison: acknowledging it is the only way to clear it
         Logger.error("Discarding malformed tracking event: #{inspect(reason)}")
     end
 
-    meta
+    # Broadway requires the message back, not the context: returning anything else
+    # (this used to be the third argument, i.e. the context) aborts the pipeline and
+    # the message is never processed.
+    message
   end
 
   # A deterministic id from the Kafka coordinates, so a redelivery after a crash
   # overwrites the analytics row instead of duplicating it.
-  defp event_id(%{metadata: %{topic: topic, partition: partition, offset: offset}}, _meta) do
+  defp event_id(%{metadata: %{topic: topic, partition: partition, offset: offset}}) do
     "#{topic}:#{partition}:#{offset}"
   end
 
