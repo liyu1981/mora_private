@@ -15,8 +15,10 @@ defmodule Mora.PipelineSmokeTest do
 
   import Mock
 
+  alias Mora.Auction.Context
   alias Mora.Auction.Contract
-  alias Mora.OpenSearch.GeneralAdsIndex
+  alias Mora.Bidding.Planner
+  alias Mora.Recall.GeneralAdsIndex
   alias Mora.Recall.RuntimeParams
 
   @adp_id "adp_smoke"
@@ -98,12 +100,12 @@ defmodule Mora.PipelineSmokeTest do
     # the shared test database, so relying on leftover keys makes this test
     # order-dependent.
     {:ok, _} = RuntimeParams.set_recall_batch_size(2)
-    {:ok, _} = Mora.Auction.Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
+    {:ok, _} = Context.set_system_context(%{ctr: 0.1, cvr: 0.01, adjustment: 1.0})
 
     on_exit(fn ->
       Mora.Redix.del(RuntimeParams.key_recall_batch_size())
-      Mora.Redix.del(Mora.Auction.Context.get_key_system_ctr())
-      Mora.Redix.del(Mora.Auction.Context.get_key_system_cvr())
+      Mora.Redix.del(Context.get_key_system_ctr())
+      Mora.Redix.del(Context.get_key_system_cvr())
     end)
 
     :ok
@@ -113,7 +115,7 @@ defmodule Mora.PipelineSmokeTest do
   # touching real data. The search, the mapping, the projection, the planner and the
   # auction all run for real.
   defp in_scratch_index(fun) do
-    with_mock(Mora.OpenSearch.GeneralAdsIndex, [:passthrough], index_name: fn -> @index end) do
+    with_mock(Mora.Recall.GeneralAdsIndex, [:passthrough], index_name: fn -> @index end) do
       fun.()
     end
   end
@@ -257,7 +259,7 @@ defmodule Mora.PipelineSmokeTest do
     hit = %{id: "smoke_iphone_1", source: Map.delete(@ads |> Enum.at(0), "_id")}
 
     ad = Contract.from_hit(hit)
-    bid = Mora.Bidding.Planner.plan(ad)
+    bid = Planner.plan(ad)
 
     assert bid.aid == "smoke_iphone_1"
     assert bid.bid.cpm == 3.0

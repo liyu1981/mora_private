@@ -44,33 +44,37 @@ defmodule Mora.Measurement.Ad do
   @doc """
   How much the ad has spent inside the flight window.
 
-  Scoped to the slot when one is given, because pacing a campaign per slot is the
-  point of a slot-level budget.
+  Reads the daily rollup, not the ledger. Pacing runs on every paced bid and the ledger
+  is append-only and never truncated, so summing it there would get slower forever. A
+  flight window is day-aligned in practice, which is what the rollup stores.
+
+  Per-slot pacing is not supported by the rollup, so a caller that passes a `slot_id`
+  falls back to the ledger. That keeps the slow path available without making every
+  request pay for it.
   """
   @spec query_spent(String.t() | nil, String.t() | nil, map()) :: float()
-  def query_spent(ad_ad_id, slot_id, %{from: from, to: to}) when is_binary(ad_ad_id) do
-    query =
-      from l in AdSpendLedger,
-        where: l.ad_ad_id == ^ad_ad_id,
-        where: l.occurred_at >= ^from and l.occurred_at <= ^to
-
-    query =
-      if is_binary(slot_id) do
-        from l in query, where: l.slot_id == ^slot_id
-      else
-        query
-      end
-
-    Repo.one(from l in query, select: coalesce(sum(l.amount_micros), 0))
-    |> case do
-      nil -> 0.0
-      micros -> Budget.to_amount(micros)
+  def query_spent(ad_ad_id, slot_id, time_range) when is_binary(ad_ad_id) do
+    if is_binary(slot_id) do
+      sum_ledger(ad_ad_id, slot_id, time_range)
+    else
+      Budget.spent_between(ad_ad_id, time_range.from, time_range.to)
     end
-  rescue
-    _ -> 0.0
   end
 
   def query_spent(_ad_ad_id, _slot_id, _time_range), do: 0.0
+
+  defp sum_ledger(ad_ad_id, slot_id, %{from: from, to: to}) do
+    Repo.one(
+      from l in AdSpendLedger,
+        where:
+          l.ad_ad_id == ^ad_ad_id and l.slot_id == ^slot_id and
+            l.occurred_at >= ^from and l.occurred_at <= ^to,
+        select: coalesce(sum(l.amount_micros), 0)
+    )
+    |> Budget.to_amount()
+  rescue
+    _ -> 0.0
+  end
 
   defp kind_for(:cpa), do: :action
   defp kind_for(_cost_basis), do: :impression

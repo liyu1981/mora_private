@@ -1,7 +1,7 @@
 defmodule Mora.Auction.Algorithm.VCG do
+  alias Mora.Auction.Algorithm.GSP, as: GSP
   alias Mora.Auction.SlotWeightGenerator, as: Weights
   alias Mora.Auction.Types, as: T
-  alias Mora.Auction.Algorithm.GSP, as: GSP
 
   @placeholder_id "0"
   @default_ctr 1.0

@@ -17,8 +17,8 @@ defmodule MoraApi.Controllers.Event do
 
   alias Mora.ChRepo.SignalCxrType
   alias Mora.Signal.Producer
-  alias MoraApi.Controllers.EventSchemas
   alias MoraApi.Common.ApiUtil
+  alias MoraApi.Controllers.EventSchemas
 
   require Logger
 

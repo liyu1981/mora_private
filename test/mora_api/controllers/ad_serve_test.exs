@@ -130,7 +130,7 @@ defmodule MoraApi.Controllers.AdServeTest do
   end
 
   test "edge case: invalid general ads index", %{conn: conn} do
-    with_mock(Mora.OpenSearch.GeneralAdsIndex, [:passthrough],
+    with_mock(Mora.Recall.GeneralAdsIndex, [:passthrough],
       index_name: fn -> "index_not_exist" end
     ) do
       log =

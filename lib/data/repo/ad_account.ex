@@ -3,6 +3,8 @@ defmodule Mora.Repo.AdAccount do
 
   import Ecto.Changeset
 
+  alias Mora.Fields.Enums.ActiveStatus
+
   @primary_key {:ad_account_id, :string, []}
   schema "ad_account" do
     field :name, :string
@@ -22,6 +24,6 @@ defmodule Mora.Repo.AdAccount do
     ad_account
     |> cast(attrs, [:ad_account_id, :adp_id, :name, :status, :currency, :timezone])
     |> validate_required([:ad_account_id, :adp_id])
-    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
+    |> validate_inclusion(:status, ActiveStatus.values())
   end
 end

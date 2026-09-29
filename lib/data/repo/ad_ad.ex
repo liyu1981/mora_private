@@ -3,6 +3,9 @@ defmodule Mora.Repo.AdAd do
 
   import Ecto.Changeset
 
+  alias Mora.Fields.Enums.ActiveStatus
+  alias Mora.Fields.Enums.AdCostModel
+
   @primary_key {:ad_ad_id, :string, []}
   schema "ad_ad" do
     field :status, Mora.Fields.Enums.ActiveStatus, default: :active
@@ -43,7 +46,7 @@ defmodule Mora.Repo.AdAd do
       :creative_id
     ])
     |> validate_required([:ad_ad_id, :cid, :adp_id])
-    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
-    |> validate_inclusion(:cost_model, Mora.Fields.Enums.AdCostModel.values())
+    |> validate_inclusion(:status, ActiveStatus.values())
+    |> validate_inclusion(:cost_model, AdCostModel.values())
   end
 end

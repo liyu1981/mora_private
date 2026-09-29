@@ -1,6 +1,8 @@
 defmodule Mix.Tasks.Mora.EnsureGeneralAdsIndex do
   use Mix.Task
 
+  alias Mora.Recall.GeneralAdsIndex
+
   @shortdoc "Ensures that the OpenSearch general_ads index exists"
 
   @moduledoc """
@@ -14,7 +16,7 @@ defmodule Mix.Tasks.Mora.EnsureGeneralAdsIndex do
     # Start the app to ensure dependencies (like Redix or Snap) are running
     Mix.Task.run("app.start")
 
-    :ok = Mora.OpenSearch.GeneralAdsIndex.ensure!()
+    :ok = GeneralAdsIndex.ensure!()
     IO.puts("✅ Ensured OpenSearch general ads index exists!")
   rescue
     e ->

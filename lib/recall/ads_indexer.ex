@@ -12,8 +12,8 @@ defmodule Mora.Recall.AdsIndexer do
 
   import Ecto.Query
 
-  alias Mora.OpenSearch.GeneralAdsIndex
   alias Mora.Recall.AdsProjector
+  alias Mora.Recall.GeneralAdsIndex
   alias Mora.Repo
   alias Mora.Repo.AdAd
   alias Mora.Repo.AdCampaign
@@ -26,11 +26,13 @@ defmodule Mora.Recall.AdsIndexer do
   are indexed too, but with a non-active `status` so the recall query excludes them —
   an ad appearing when its campaign is paused would be a revenue bug.
   """
-  @spec reindex(String.t() | nil) :: {:ok, non_neg_integer()} | {:error, term()}
-  def reindex(adp_id \\ nil) do
-    with :ok <- GeneralAdsIndex.ensure!(),
-         {:ok, count} <- index_documents(documents(adp_id)) do
-      IO.puts("✅ Indexed #{count} ad(s) into #{GeneralAdsIndex.index_name()}")
+  @spec reindex(String.t() | nil, String.t() | nil) :: {:ok, non_neg_integer()} | {:error, term()}
+  def reindex(adp_id \\ nil, target \\ nil) do
+    # a target lets a reindex fill a new physical index while the alias still points
+    # at the old one, so recall never sees a gap
+    with :ok <- (target && GeneralAdsIndex.do_put_mapping(target)) || GeneralAdsIndex.ensure!(),
+         {:ok, count} <- index_documents(documents(adp_id), target) do
+      IO.puts("✅ Indexed #{count} ad(s) into #{target || GeneralAdsIndex.index_name()}")
       {:ok, count}
     end
   end
@@ -66,17 +68,19 @@ defmodule Mora.Recall.AdsIndexer do
   end
 
   @doc "Indexes a pre-built list of documents, refreshing so they are immediately visible."
-  @spec index_documents([map()]) :: {:ok, non_neg_integer()} | {:error, term()}
-  def index_documents([]), do: {:ok, 0}
+  @spec index_documents([map()], String.t() | nil) :: {:ok, non_neg_integer()} | {:error, term()}
+  def index_documents(docs, target \\ nil)
 
-  def index_documents(docs) do
+  def index_documents([], _target), do: {:ok, 0}
+
+  def index_documents(docs, target) do
     results =
       Enum.map(docs, fn doc ->
         # refresh=true so a freshly indexed ad is visible to the very next recall,
         # which matters for the seed-then-serve development loop
         Snap.Document.index(
           Mora.OpenSearch,
-          GeneralAdsIndex.index_name(),
+          target || GeneralAdsIndex.index_name(),
           doc,
           doc["ad_ad_id"],
           [{"refresh", "true"}]

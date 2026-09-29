@@ -1,7 +1,8 @@
 defmodule MoraApi.Controllers.AdServeSchemas do
   require OpenApiSpex
-  alias OpenApiSpex.Schema
+  alias Mora.Auction.SlotWeightGenerator
   alias OpenApiSpex.Reference
+  alias OpenApiSpex.Schema
 
   defmodule AdServeBody do
     OpenApiSpex.schema(%{
@@ -12,7 +13,7 @@ defmodule MoraApi.Controllers.AdServeSchemas do
         auction_type: %Schema{type: :string, enum: ["gsp", "vcg"], default: "gsp"},
         slot_weighting: %Schema{
           type: :string,
-          enum: Mora.Auction.SlotWeightGenerator.strategies(),
+          enum: SlotWeightGenerator.strategies(),
           description:
             "Position weighting applied to the requested slots. Omit for plain second price, where every position is worth the same."
         },
@@ -66,8 +67,8 @@ defmodule MoraApi.Controllers.AdServeSchemas do
         user_id: "user123",
         session_id: "session456"
       },
-      # TODO: replace example with examples after
-      # https://github.com/open-api-spex/open_api_spex/pull/654 is released to mix
+      # Once https://github.com/open-api-spex/open_api_spex/pull/654 ships, this can
+      # become a real `examples:` map instead of a single `example:`.
       # examples: %{
       #   "recall with single keyword" => %{
       #     type: "gsp",

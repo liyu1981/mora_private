@@ -19,8 +19,8 @@ defmodule Mora.Budget.Auction do
 
   alias Mora.Budget
   alias Mora.Budget.FrequencyCap
-  alias Mora.Repo.AdBudgetDailyCap
   alias Mora.Render
+  alias Mora.Repo.AdBudgetDailyCap
 
   @doc """
   Drops ads that cannot be served: no remaining budget, or the user has already been

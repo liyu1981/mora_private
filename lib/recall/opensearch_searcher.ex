@@ -12,7 +12,7 @@ defmodule Mora.Recall.OpensearchSearcher do
       non-deterministic and deep pages both duplicate and drop hits.
   """
 
-  alias Mora.OpenSearch.GeneralAdsIndex
+  alias Mora.Recall.GeneralAdsIndex
   require Logger
 
   @sort [%{"_score" => "desc"}, %{"ad_ad_id" => "asc"}]

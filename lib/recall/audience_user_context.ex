@@ -53,7 +53,7 @@ defmodule Mora.Recall.AudienceUserContext do
   # `age_between` fail the whole request.
   #
   # `gender` is a string column, so it is compared against strings.
-  def user_fns() do
+  def user_fns do
     %{
       "male" => {fn ctx -> Map.get(ctx, "gender") == "male" end, ["gender"]},
       "female" => {fn ctx -> Map.get(ctx, "gender") == "female" end, ["gender"]},
@@ -88,7 +88,7 @@ defmodule Mora.Recall.AudienceUserContext do
     gen_user_context(fn_names, user_final_data)
   end
 
-  def get_fn_name_to_attr() do
+  def get_fn_name_to_attr do
     fn_name_to_attr_map =
       user_fns()
       |> Enum.reduce(%{}, fn {name, {_fn, attrs}}, acc -> Map.put(acc, name, attrs) end)

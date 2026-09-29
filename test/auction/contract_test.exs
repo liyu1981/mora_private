@@ -2,6 +2,7 @@ defmodule Mora.Auction.ContractTest do
   use ExUnit.Case, async: true
 
   alias Mora.Auction.Contract
+  alias Mora.Bidding.Planner
 
   describe "from_hit/1" do
     test "projects a Snap-style hit into the planner's expected shape" do
@@ -135,7 +136,7 @@ defmodule Mora.Auction.ContractTest do
         }
       }
 
-      ad = Mora.Bidding.Planner.plan(Contract.from_hit(hit))
+      ad = Planner.plan(Contract.from_hit(hit))
 
       assert ad.bid.id == "ad1"
       assert is_float(ad.bid.cpm)
@@ -144,7 +145,7 @@ defmodule Mora.Auction.ContractTest do
     test "a fixed-bid recalled ad is accepted too" do
       hit = %{id: "ad2", source: %{"adp_id" => "adp1", "bidding" => %{"cpc" => 0.03}}}
 
-      ad = Mora.Bidding.Planner.plan(Contract.from_hit(hit))
+      ad = Planner.plan(Contract.from_hit(hit))
 
       assert ad.bid.id == "ad2"
       assert ad.bid.cpc == 0.03

@@ -3,6 +3,8 @@ defmodule Mora.Repo.AdCampaign do
 
   import Ecto.Changeset
 
+  alias Mora.Fields.Enums.ActiveStatus
+
   @primary_key {:ad_campaign_id, :string, []}
   schema "ad_campaign" do
     field :name, :string
@@ -37,6 +39,6 @@ defmodule Mora.Repo.AdCampaign do
       :audience_target
     ])
     |> validate_required([:ad_campaign_id, :adp_id, :ad_account_id])
-    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
+    |> validate_inclusion(:status, ActiveStatus.values())
   end
 end

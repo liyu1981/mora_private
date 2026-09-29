@@ -10,7 +10,8 @@ defmodule MoraApi.Controllers.EventTest do
   use MoraWeb.ConnCase
 
   import Mock
-  import ExUnit.CaptureLog
+
+  alias MoraApi.Common.ApiToken
 
   @pixel_id "pixel1"
   @adp_id "adp1"
@@ -91,7 +92,7 @@ defmodule MoraApi.Controllers.EventTest do
     # Phoenix.ConnTest.dispatch recycles the conn and drops headers outside a default
     # allow list, so the endpoint is called directly to keep the Origin header
     token =
-      MoraApi.Common.ApiToken.build_test_token(%{adp_id: @adp_id, source_id: @pixel_id})
+      ApiToken.build_test_token(%{adp_id: @adp_id, source_id: @pixel_id})
 
     conn =
       :get
@@ -121,7 +122,7 @@ defmodule MoraApi.Controllers.EventTest do
     Plug.Test.conn(:get, "/")
     |> Plug.Conn.put_req_header(
       "authorization",
-      "Bearer #{MoraApi.Common.ApiToken.build_test_token(%{adp_id: @adp_id, source_id: @pixel_id})}"
+      "Bearer #{ApiToken.build_test_token(%{adp_id: @adp_id, source_id: @pixel_id})}"
     )
     |> Plug.Conn.put_req_header("content-type", "application/json")
   end

@@ -8,8 +8,7 @@ defmodule Mora.ChRepo.SignalCxrType do
   def possible_values do
     "{" <>
       (@type_map
-       |> Enum.map(fn {k, v} -> "#{k}: #{v}" end)
-       |> Enum.join(", ")) <> "}"
+       |> Enum.map_join(", ", fn {k, v} -> "#{k}: #{v}" end)) <> "}"
   end
 
   def to_int(atom) when is_atom(atom), do: Map.fetch!(@type_map, atom)

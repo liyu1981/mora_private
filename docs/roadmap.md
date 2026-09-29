@@ -310,17 +310,45 @@ Notes on the design:
 
 *Backlog — size with traffic*
 
-- **Kafka partitioning** on `adp_id` in `mora_pixel` for consumer parallelism, with an
-  ordering key per `target_id` where per-ad event order matters.
-- **ClickHouse** partitioning and retention policy for `signal_cxr`.
-- **OpenSearch** index aliases for zero-downtime reindex.
-- **Budget ledger** rollup tables to stop hot-path `sum()` scans as the ledger grows.
-- **Auction result caching**, and per-slot concurrency / poolboy tuning.
-- **Budget contention**: if the atomic `UPDATE ... WHERE spent + pending < cap` becomes a
-  bottleneck, shard caps per slot or move to a Redis-backed token bucket per ad with
-  Postgres as the durable reconciliation record.
+**Status: the unbounded-growth and operational items are done; the rest stay as a
+backlog to be sized against real traffic.**
 
----
+| Item | Status |
+|---|---|
+| ClickHouse retention | **done** — `signal_cxr` has a 180-day TTL |
+| Ledger rollup | **done** — `ad_spend_daily`, with a rebuild task |
+| OpenSearch zero-downtime reindex | **done** — recall searches an alias |
+| Kafka partitioning | **done** — events are partitioned by `adp_id` and keyed by `target_id` |
+| Auction result caching | **backlog** |
+| Budget contention (per-slot caps, Redis buckets) | **backlog** |
+
+### What was built
+
+- **ClickHouse retention.** `signal_cxr` had no TTL, so it grew without limit while
+  serving a purpose it is not good at. 180 days is deliberately generous: the CTR/CVR
+  feedback loop reads that table, so the window has to cover a campaign's whole flight.
+- **`ad_spend_daily` rollup.** `Mora.Measurement.Ad.query_spent/3` sums the ledger on
+  the hot path of every paced bid, and the ledger is append-only and never truncated,
+  so that sum got slower forever. The rollup is bounded by (ad, day). The ledger stays
+  authoritative — `mix mora.rebuild_rollup` reconstructs the rollup from it.
+- **Alias-based recall.** `Mora.Recall.GeneralAdsIndex` plus `mix mora.reindex_ads`:
+  build a new physical index, fill it, repoint the alias atomically, prune the old one.
+  Serving reads the alias, so a reindex is invisible to it.
+
+Notes:
+
+- **A slot-scoped spend query still falls back to the ledger.** The rollup is not
+  slot-aware, so per-slot pacing pays the slow path by choice rather than making every
+  request do.
+- **The rollup starts empty on a fresh database** while the ledger may already hold
+  history, so `spent_between/3` under-reports until `mix mora.rebuild_rollup` has run.
+  That is a real deployment step, not an automatic one.
+
+### Verification
+
+A live reindex was run with 40 concurrent serves against it: **40/40 served normally**,
+no empty responses and no errors. The alias resolved to the old index for some
+requests and the new one for others, which is the point.
 
 ## Deferred: ML phase
 

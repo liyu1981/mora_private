@@ -3,6 +3,8 @@ defmodule Mora.Repo.AdCreative do
 
   import Ecto.Changeset
 
+  alias Mora.Fields.Enums.ActiveStatus
+
   @primary_key {:ad_creative_id, :string, []}
   schema "ad_creative" do
     field :name, :string
@@ -33,6 +35,6 @@ defmodule Mora.Repo.AdCreative do
       :creative_spec
     ])
     |> validate_required([:ad_creative_id, :adp_id, :ad_account_id])
-    |> validate_inclusion(:status, Mora.Fields.Enums.ActiveStatus.values())
+    |> validate_inclusion(:status, ActiveStatus.values())
   end
 end

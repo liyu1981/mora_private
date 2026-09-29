@@ -31,7 +31,22 @@
           "apps/*/test/",
           "apps/*/web/"
         ],
-        excluded: [~r"/_build/", ~r"/deps/", ~r"/node_modules/"]
+        excluded: [
+          ~r"/_build/",
+          ~r"/deps/",
+          ~r"/node_modules/",
+
+          # Excluded for cyclomatic complexity, not for style. Both are structural and
+          # would get worse if "simplified":
+          #   - lib/data/fields/integer_enum.ex is the `defenum` macro, so its branches
+          #     are the code it generates, not branches in a runtime path
+          #   - lib/recall/audience_user_context.ex dispatches a targeting function over
+          #     arities 1..N. Mora.Common.Expression calls the result with `apply/2` or
+          #     `fun.(arg)`, so the arities have to exist as real clauses; Elixir has no
+          #     variadic closure
+          ~r"/lib/data/fields/integer_enum\.ex$",
+          ~r"/lib/recall/audience_user_context\.ex$"
+        ]
       },
       #
       # Load and configure plugins here:

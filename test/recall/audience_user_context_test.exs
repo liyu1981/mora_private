@@ -3,8 +3,8 @@ defmodule Mora.Recall.AudienceUserContextTest do
 
   import Mock
 
-  alias Mora.Recall.AudienceUserContext
   alias Mora.Common.Expression
+  alias Mora.Recall.AudienceUserContext
 
   test "gen_context" do
     with_mock(AudienceUserContext.ContextQuery, [:passthrough],

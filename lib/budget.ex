@@ -22,6 +22,7 @@ defmodule Mora.Budget do
 
   alias Mora.Repo
   alias Mora.Repo.AdBudgetDailyCap
+  alias Mora.Repo.AdSpendDaily
   alias Mora.Repo.AdSpendLedger
   alias Mora.Repo.AdSpendReservation
 
@@ -53,6 +54,17 @@ defmodule Mora.Budget do
   def to_amount(micros) when is_integer(micros), do: micros / @micros_per_unit
   def to_amount(micros) when is_float(micros), do: micros / @micros_per_unit
   def to_amount(_micros), do: 0.0
+
+  @doc """
+  Coerces a summed micros value to an integer.
+
+  `sum/1` over a `bigint` comes back from Postgres as a `Decimal`, which cannot be cast
+  into an integer field, so every aggregate read goes through here.
+  """
+  @spec to_micros_int(integer() | Decimal.t() | nil) :: integer()
+  def to_micros_int(%Decimal{} = micros), do: Decimal.to_integer(micros)
+  def to_micros_int(micros) when is_integer(micros), do: micros
+  def to_micros_int(_micros), do: 0
 
   @doc "How long a reservation may be held before the sweeper returns it."
   def reservation_ttl_seconds do
@@ -216,7 +228,7 @@ defmodule Mora.Budget do
             )
 
             move_reserved_to_spent(reservation.ad_ad_id, reservation.amount_micros, reservation)
-            write_ledger(attrs, reservation.amount_micros, reservation.id)
+            write_ledger(attrs, reservation.amount_micros, reservation.id, reservation.day)
             :committed
           else
             :already_committed
@@ -240,6 +252,9 @@ defmodule Mora.Budget do
       Repo.transaction(fn ->
         entry = insert_ledger!(attrs, amount_micros, nil)
         add_spent(attrs.ad_ad_id, amount_micros, day, attrs)
+        # attributed to the day the spend happened, not the day it was written: a
+        # late event landing in today's total would distort a day's pacing
+        roll_up(attrs, amount_micros, occurred_day(attrs))
         entry
       end)
 
@@ -316,18 +331,59 @@ defmodule Mora.Budget do
     {:ok, length(expired)}
   end
 
-  @doc "Total committed spend for an ad over a window, in the major unit."
+  @doc """
+  Total committed spend for an ad over a window, in the major unit.
+
+  Reads the daily rollup rather than the ledger: the ledger is append-only and never
+  truncated, so summing it gets slower forever, while the rollup is bounded by
+  (ad, day). Windows finer than a day are not served by this function; the ledger is
+  there for that.
+  """
   @spec spent_between(String.t(), DateTime.t(), DateTime.t()) :: float()
   def spent_between(ad_ad_id, from, to) do
+    first_day = DateTime.to_date(from)
+    last_day = DateTime.to_date(DateTime.add(to, -1, :second))
+
     Repo.one(
-      from l in AdSpendLedger,
+      from d in AdSpendDaily,
         where:
-          l.ad_ad_id == ^ad_ad_id and
-            l.occurred_at >= ^from and
-            l.occurred_at < ^to,
-        select: coalesce(sum(l.amount_micros), 0)
+          d.ad_ad_id == ^ad_ad_id and
+            d.day >= ^first_day and
+            d.day <= ^last_day,
+        select: coalesce(sum(d.amount_micros), 0)
     )
     |> to_amount()
+  end
+
+  @doc "Rebuilds the daily rollup from the ledger. The ledger is authoritative."
+  @spec rebuild_rollup() :: {:ok, non_neg_integer()}
+  def rebuild_rollup do
+    Repo.delete_all(AdSpendDaily)
+
+    totals =
+      Repo.all(
+        from l in AdSpendLedger,
+          group_by: [l.ad_ad_id, l.ad_campaign_id, l.adp_id, type(l.occurred_at, :date)],
+          select:
+            {l.ad_ad_id, l.ad_campaign_id, l.adp_id, type(l.occurred_at, :date),
+             sum(l.amount_micros)}
+      )
+
+    Enum.each(totals, fn {ad_ad_id, campaign_id, adp_id, day, micros} ->
+      micros = to_micros_int(micros)
+
+      %AdSpendDaily{}
+      |> AdSpendDaily.changeset(%{
+        ad_ad_id: ad_ad_id,
+        ad_campaign_id: campaign_id,
+        adp_id: adp_id,
+        day: day,
+        amount_micros: micros
+      })
+      |> Repo.insert!()
+    end)
+
+    {:ok, length(totals)}
   end
 
   # --- internals -------------------------------------------------------------
@@ -439,6 +495,42 @@ defmodule Mora.Budget do
     :ok
   end
 
+  # Upserts the day's total. The ledger remains authoritative; this is a cache that can
+  # be rebuilt from it, so a failure here would be a reporting problem rather than a
+  # money one.
+  defp roll_up(attrs, amount_micros, day) do
+    day = day || occurred_day(attrs)
+    ad_ad_id = Map.get(attrs, :ad_ad_id)
+
+    case Repo.get_by(AdSpendDaily, ad_ad_id: ad_ad_id, day: day) do
+      nil ->
+        %AdSpendDaily{}
+        |> AdSpendDaily.changeset(%{
+          ad_ad_id: ad_ad_id,
+          ad_campaign_id: Map.get(attrs, :ad_campaign_id),
+          adp_id: Map.get(attrs, :adp_id),
+          day: day,
+          amount_micros: amount_micros,
+          currency: Map.get(attrs, :currency) || @default_currency
+        })
+        |> Repo.insert()
+
+      existing ->
+        Repo.update_all(
+          from(d in AdSpendDaily, where: d.id == ^existing.id),
+          inc: [amount_micros: amount_micros]
+        )
+    end
+  end
+
+  defp occurred_day(attrs) do
+    case Map.get(attrs, :occurred_at) do
+      %DateTime{} = at -> DateTime.to_date(at)
+      %Date{} = at -> at
+      _ -> today()
+    end
+  end
+
   defp add_spent(ad_ad_id, amount_micros, day, _attrs) do
     Repo.update_all(
       from(c in AdBudgetDailyCap, where: c.ad_ad_id == ^ad_ad_id and c.day == ^day),
@@ -448,8 +540,9 @@ defmodule Mora.Budget do
     :ok
   end
 
-  defp write_ledger(attrs, amount_micros, reservation_id) do
+  defp write_ledger(attrs, amount_micros, reservation_id, day \\ nil) do
     insert_ledger!(attrs, amount_micros, reservation_id)
+    roll_up(attrs, amount_micros, day)
     :ok
   end
 

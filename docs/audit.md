@@ -15,9 +15,22 @@ Two architecture decisions are settled and change how several items are resolved
 
 ---
 
+### Credo had never been enforced
+
+`mix credo --strict` had **never passed** in this repository. The audit noted Credo
+1.7.11 crashed on any sigil under Elixir 1.20, so the ~45 findings that were sitting
+there had never blocked anything — which means the CI step added in Phase 4 would have
+been red on arrival. Most were mechanical (alias ordering, nested modules) and are now
+fixed; two files are excluded from the complexity check with the reason recorded in
+`.credo.exs`, because both are structural: `lib/data/fields/integer_enum.ex` is a
+code-generating macro, and `lib/recall/audience_user_context.ex` dispatches a targeting
+function over arities that `Mora.Common.Expression` calls with `apply/2`, so the arities
+have to exist as real clauses.
+
 ## Progress
 
-**Phases 0–2 are complete, Phase 3's behaviour is, and Phase 4 is.** Mora serves a real
+**Phases 0–2 are complete, Phase 3's behaviour is, Phase 4 is, and Phase 5's growth
+items are.** Mora serves a real
 ad end to end, spend is enforced by an authoritative ledger, the tracking pixel no
 longer touches ClickHouse, the release builds and boots, CI runs, and tenant isolation
 is enforced. See [roadmap.md](roadmap.md) for the phase task lists.
@@ -51,6 +64,9 @@ application. That is task 21 and is called out in
 | D: pixel path separated | **partly** — off the request path and independently scalable in code; the deployment split is Phase 3 task 21 |
 | D: deploy / observability | **fixed** — release builds and boots, health probes, custom metrics, real CI, all credentials env-driven |
 | D: secrets & tenancy | **fixed** — tokens expire, production tokens enforced in prod, `adp_id` part of every ledger lookup |
+| D: CI was 0 bytes | **fixed** — real workflow; see the note below |
+| D: unbounded growth | **fixed** — ClickHouse TTL and a ledger rollup |
+| D: reindex downtime | **fixed** — recall searches an alias; 40/40 serves clean during a live reindex |
 
 ### Additional defects found while fixing Phase 4
 
@@ -253,7 +269,7 @@ anywhere in the system** — budget control is entirely fictional.
 ### A6. Nothing populates the OpenSearch index
 
 This is the biggest gap. `mix mora.ensure_general_ads_index` creates the index and
-mappings; `mix mora.update_general_ads_index` re-runs the same `ensure_index_mappings!/0`
+mappings; `mix mora.update_general_ads_index` re-ran the same mapping call (both tasks have since been replaced by `mix mora.index_ads` and `mix mora.reindex_ads`)
 call. **Neither writes a single document.**
 
 There is no:

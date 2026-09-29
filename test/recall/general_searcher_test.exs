@@ -1,5 +1,6 @@
 defmodule Mora.Recall.GeneralSearcherTest do
   use ExUnit.Case
+  alias Mora.Recall.GeneralAdsIndex
   alias Mora.Recall.GeneralSearcher
 
   import Mock
@@ -117,7 +118,7 @@ defmodule Mora.Recall.GeneralSearcherTest do
       {:ok, _} =
         Mora.OpenSearch.put(
           "/#{test_ads_index}/_mapping",
-          Mora.OpenSearch.GeneralAdsIndex.mappings()
+          GeneralAdsIndex.mappings()
         )
 
       for {id, attrs} <- [
@@ -144,7 +145,7 @@ defmodule Mora.Recall.GeneralSearcherTest do
     end
 
     with_mocks [
-      {Mora.OpenSearch.GeneralAdsIndex, [:passthrough], index_name: fn -> test_ads_index end},
+      {Mora.Recall.GeneralAdsIndex, [:passthrough], index_name: fn -> test_ads_index end},
       {Mora.Recall.RuntimeParams, [:passthrough],
        get_recall_batch_size!: fn -> 2 end, get_recall_max_results: fn -> 100 end}
     ] do
