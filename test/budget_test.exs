@@ -147,7 +147,7 @@ defmodule Mora.BudgetTest do
       {:ok, _} = Budget.reserve(reserve_attrs(%{request_id: "r2", track_id: "t2", amount: 2.0}))
 
       assert cap!().reserved_micros == 5_000_000
-      assert Budget.available_micros(@ad) == 5_000_000
+      assert Budget.available_micros(@ad, @adp_id) == 5_000_000
     end
 
     test "a retried request cannot reserve the same ad twice" do
@@ -164,7 +164,8 @@ defmodule Mora.BudgetTest do
     test "turns a hold into spend and writes the ledger" do
       {:ok, reservation} = Budget.reserve(reserve_attrs())
 
-      assert {:ok, :committed} = Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
+      assert {:ok, :committed} =
+               Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
 
       assert cap!().spent_micros == 1_000_000
       assert cap!().reserved_micros == 0
@@ -182,8 +183,12 @@ defmodule Mora.BudgetTest do
 
     test "a replayed impression does not double count" do
       {:ok, _} = Budget.reserve(reserve_attrs())
-      {:ok, :committed} = Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
-      {:ok, :committed} = Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
+
+      {:ok, :committed} =
+        Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
+
+      {:ok, :committed} =
+        Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
 
       assert cap!().spent_micros == 1_000_000
       assert Repo.aggregate(from(l in AdSpendLedger, where: l.ad_ad_id == ^@ad), :count) == 1
@@ -226,7 +231,9 @@ defmodule Mora.BudgetTest do
 
     test "releasing a committed reservation does not refund it" do
       {:ok, reservation} = Budget.reserve(reserve_attrs())
-      {:ok, :committed} = Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
+
+      {:ok, :committed} =
+        Budget.commit(%{ad_ad_id: @ad, adp_id: @adp_id, track_id: "track_budget_1"})
 
       assert {:ok, :noop} = Budget.release(reservation.id)
       assert cap!().spent_micros == 1_000_000
@@ -265,21 +272,23 @@ defmodule Mora.BudgetTest do
     test "sums the ledger over a window" do
       now = DateTime.utc_now()
 
-      {:ok, _} = Budget.record_spend(%{
-        ad_ad_id: @ad,
-        adp_id: @adp_id,
-        kind: :impression,
-        amount: 1.5,
-        occurred_at: DateTime.add(now, -60, :second)
-      })
+      {:ok, _} =
+        Budget.record_spend(%{
+          ad_ad_id: @ad,
+          adp_id: @adp_id,
+          kind: :impression,
+          amount: 1.5,
+          occurred_at: DateTime.add(now, -60, :second)
+        })
 
-      {:ok, _} = Budget.record_spend(%{
-        ad_ad_id: @ad,
-        adp_id: @adp_id,
-        kind: :impression,
-        amount: 2.5,
-        occurred_at: DateTime.add(now, -30, :second)
-      })
+      {:ok, _} =
+        Budget.record_spend(%{
+          ad_ad_id: @ad,
+          adp_id: @adp_id,
+          kind: :impression,
+          amount: 2.5,
+          occurred_at: DateTime.add(now, -30, :second)
+        })
 
       from_time = DateTime.add(now, -3600, :second)
       to_time = DateTime.add(now, 60, :second)

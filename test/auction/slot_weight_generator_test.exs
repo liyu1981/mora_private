@@ -27,7 +27,9 @@ defmodule Mora.Auction.SlotWeightGeneratorTest do
     test "assigns generated weights by position, keeping other fields" do
       slots = [%{id: "a", ctr: 1.0}, %{id: "b", ctr: 0.5}]
 
-      assert [%{id: "a", weight: wa}, %{id: "b", weight: wb}] = Weights.weight_slots(slots, "linear")
+      assert [%{id: "a", weight: wa}, %{id: "b", weight: wb}] =
+               Weights.weight_slots(slots, "linear")
+
       assert wa > wb
       assert Enum.at(weights(slots, "linear"), 0) == wa
     end
@@ -39,7 +41,8 @@ defmodule Mora.Auction.SlotWeightGeneratorTest do
       assert Weights.weight_slots(slots, "nonsense") == slots
     end
 
-    defp weights(slots, strategy), do: Weights.weight_slots(slots, strategy) |> Enum.map(& &1.weight)
+    defp weights(slots, strategy),
+      do: Weights.weight_slots(slots, strategy) |> Enum.map(& &1.weight)
   end
 
   describe "weight/1" do

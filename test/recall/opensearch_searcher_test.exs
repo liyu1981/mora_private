@@ -50,19 +50,29 @@ defmodule Mora.Recall.OpensearchSearcherTest do
   end
 
   test "ORs the requested slots rather than requiring all of them" do
-    q = OpensearchSearcher.build_final_query("adp1", "reach and frequency", [], [@id1, @id2], 80, nil)
+    q =
+      OpensearchSearcher.build_final_query(
+        "adp1",
+        "reach and frequency",
+        [],
+        [@id1, @id2],
+        80,
+        nil
+      )
 
-    assert q["query"]["bool"]["must"] == base_must() ++ [
-             %{
-               "bool" => %{
-                 "should" => [
-                   %{"term" => %{"slots" => @id1}},
-                   %{"term" => %{"slots" => @id2}}
-                 ],
-                 "minimum_should_match" => 1
-               }
-             }
-           ]
+    assert q["query"]["bool"]["must"] ==
+             base_must() ++
+               [
+                 %{
+                   "bool" => %{
+                     "should" => [
+                       %{"term" => %{"slots" => @id1}},
+                       %{"term" => %{"slots" => @id2}}
+                     ],
+                     "minimum_should_match" => 1
+                   }
+                 }
+               ]
   end
 
   test "a single slot still produces a should clause" do
@@ -84,7 +94,8 @@ defmodule Mora.Recall.OpensearchSearcherTest do
       }
     }
 
-    q = OpensearchSearcher.build_final_query("adp1", "conversion", [custom], [@id1, @id2], 80, nil)
+    q =
+      OpensearchSearcher.build_final_query("adp1", "conversion", [custom], [@id1, @id2], 80, nil)
 
     assert q["query"]["bool"]["must"] == [
              %{"term" => %{"status" => "active"}},

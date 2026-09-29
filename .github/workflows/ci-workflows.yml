@@ -1,0 +1,161 @@
+name: CI
+
+# Runs the checks the way a developer runs them locally: the same infra from
+# docker-compose, the same commands, the same seed data. A pipeline that differs from
+# the local loop only makes failures harder to reproduce.
+
+on:
+  push:
+    branches: [main, master, revive_exp]
+  pull_request:
+
+env:
+  MIX_ENV: test
+  # .tool-versions pins these; the runner has to match or the build differs from
+  # every developer's machine
+  ELIXIR_VERSION: "1.20.4"
+  OTP_VERSION: "27.3.4.15"
+  POSTGRES_PORT: "54320"
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_PASSWORD: postgres
+          PGPORT: ${{ env.POSTGRES_PORT }}
+        ports:
+          - ${{ env.POSTGRES_PORT }}:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      clickhouse:
+        image: clickhouse/lts-jammy
+        env:
+          CLICKHOUSE_PASSWORD: mora_dev
+        ports:
+          - 8123:8123
+        options: >-
+          --health-cmd "wget --spider -q localhost:8123/ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      opensearch:
+        image: opensearchproject/opensearch:1.3.10
+        env:
+          bootstrap.memory_lock: "true"
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          discovery.type: "single-node"
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health || exit 1"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 20
+
+      kafka:
+        image: apache/kafka:3.7.2
+        ports:
+          - 9092:9092
+        env:
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+          CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+        options: >-
+          --health-cmd "bash -c 'echo > /dev/tcp/localhost/9092'"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install erlang/elixir
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+
+      - name: cache deps and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-
+
+      - name: install hex and rebar
+        run: |
+          mix local.hex --force
+          mix local.rebar --force
+
+      - name: fetch dependencies
+        run: mix deps.get --only test
+
+      - name: wait for kafka topic
+        run: |
+          for i in $(seq 1 30); do
+            if bash scripts/kafka/ensure-topic.sh mora.signal.cxr; then
+              echo "topic ready"
+              exit 0
+            fi
+            echo "waiting for kafka ($i)"
+            sleep 5
+          done
+          echo "kafka did not become ready"
+          exit 1
+
+      - name: format check
+        run: mix format --check-formatted
+
+      - name: compile (warnings are errors)
+        run: mix compile --warnings-as-errors
+
+      - name: credo
+        run: mix credo --strict
+
+      - name: create and migrate
+        run: |
+          mix ecto.create
+          mix ecto.migrate
+          mix ecto.migrate -r Mora.ChRepo
+
+      - name: seed dev-equivalent data
+        run: mix run priv/repo/seeds.exs
+
+      - name: test
+        run: mix test
+
+      - name: build release
+        run: |
+          MIX_ENV=prod mix release --overwrite

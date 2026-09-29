@@ -17,10 +17,10 @@ Two architecture decisions are settled and change how several items are resolved
 
 ## Progress
 
-**Phases 0, 1 and 2 are complete, and Phase 3's behaviour is.** The pipeline serves a
-real ad end to end, the recall query and auction are correct, spend is enforced by an
-authoritative ledger, and the tracking pixel no longer touches ClickHouse.
-See [roadmap.md](roadmap.md) for the phase task lists.
+**Phases 0–2 are complete, Phase 3's behaviour is, and Phase 4 is.** Mora serves a real
+ad end to end, spend is enforced by an authoritative ledger, the tracking pixel no
+longer touches ClickHouse, the release builds and boots, CI runs, and tenant isolation
+is enforced. See [roadmap.md](roadmap.md) for the phase task lists.
 
 The one deliberate omission is the umbrella extraction that would deploy the pixel path
 as a separate service: the two processes are wired and separable, but still run in one
@@ -49,7 +49,28 @@ application. That is task 21 and is called out in
 | C: CI empty | **open** — Phase 4 |
 | D: rate limits | **fixed** — per-publisher token buckets on both public endpoints |
 | D: pixel path separated | **partly** — off the request path and independently scalable in code; the deployment split is Phase 3 task 21 |
-| D: deploy / observability | **open** — Phase 4 |
+| D: deploy / observability | **fixed** — release builds and boots, health probes, custom metrics, real CI, all credentials env-driven |
+| D: secrets & tenancy | **fixed** — tokens expire, production tokens enforced in prod, `adp_id` part of every ledger lookup |
+
+### Additional defects found while fixing Phase 4
+
+- **`Health.run_check/1` reported microseconds under a `duration_ms` key**, so a probe
+  read "3211253ms" for a healthy OpenSearch. Fixed by measuring in microseconds and
+  converting.
+- **`has_budget?/2` used `is_binary/1` on a struct**, which is always false, so every
+  ad looked unbudgeted. The three-state servability check it replaced was therefore
+  returning "servable" for everything.
+- **The ledger keyed on `ad_ad_id` alone.** Those ids are nanoids, so a missing
+  publisher filter fails *open* and nothing fails: a caller who learned another
+  publisher's ad id could read that publisher's budget, and a track id from one
+  publisher could commit another's hold. The publisher is now part of the lookup, a
+  reservation without one is refused, and an ad budgeted under another publisher is not
+  servable rather than looking unbudgeted.
+- **The release booted with a missing `cache_manifest.json`** and logged an error on
+  every start; `mix assets.deploy` now runs before `mix release`.
+- **`config/runtime.exs` defines a `defp` inside an `if` block**, which is a compile
+  error, and then relied on a `defp` in a script being visible to lines above it, which
+  it is not. Both only surfaced at release boot, not in `mix compile`.
 
 ### Additional defects found while fixing Phase 3
 

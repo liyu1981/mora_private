@@ -112,8 +112,7 @@ config :mora, Mora.Signal.Producer,
   kafka_hosts: [{"localhost", 9092}],
   partitions: 2
 
-config :mora, Mora.Signal.Consumer,
-  concurrency: 2
+config :mora, Mora.Signal.Consumer, concurrency: 2
 
 # Budget holds whose impression never arrived are returned after this long.
 config :mora, Mora.Budget.Sweeper, interval_ms: 60_000

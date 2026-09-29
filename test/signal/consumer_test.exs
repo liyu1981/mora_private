@@ -58,7 +58,7 @@ defmodule Mora.Signal.ConsumerTest do
 
     assert meta() == Consumer.handle_message(:default, message(impression()), meta())
 
-    assert Budget.available_micros(@ad) == 8_500_000
+    assert Budget.available_micros(@ad, @adp_id) == 8_500_000
   end
 
   test "a click does not commit the budget" do
@@ -71,10 +71,14 @@ defmodule Mora.Signal.ConsumerTest do
         amount: 1.0
       })
 
-    Consumer.handle_message(:default, message(impression(%{"type" => 1, "target_id" => "track_click"})), meta())
+    Consumer.handle_message(
+      :default,
+      message(impression(%{"type" => 1, "target_id" => "track_click"})),
+      meta()
+    )
 
     # the hold is still held: only an impression turns a hold into spend
-    assert Budget.available_micros(@ad) == 9_000_000
+    assert Budget.available_micros(@ad, @adp_id) == 9_000_000
   end
 
   test "a malformed message is acknowledged rather than stalling the partition" do
@@ -100,7 +104,7 @@ defmodule Mora.Signal.ConsumerTest do
     Consumer.handle_message(:default, message(payload, 1), meta())
 
     # charged once
-    assert Budget.available_micros(@ad) == 8_000_000
+    assert Budget.available_micros(@ad, @adp_id) == 8_000_000
   end
 
   test "the analytics copy id is derived from the kafka coordinates" do

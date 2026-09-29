@@ -121,9 +121,10 @@ defmodule Mora.Recall.OpensearchSearcher do
   defp build_slots_should_query(qlist, slots) when is_list(slots) do
     should = Enum.map(slots, fn slot -> %{"term" => %{"slots" => slot}} end)
 
-    qlist ++ [
-      %{"bool" => %{"should" => should, "minimum_should_match" => 1}}
-    ]
+    qlist ++
+      [
+        %{"bool" => %{"should" => should, "minimum_should_match" => 1}}
+      ]
   end
 
   defp build_slots_should_query(qlist, slot) do

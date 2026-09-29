@@ -46,7 +46,9 @@ defmodule Mora.Budget.FrequencyCap do
   @spec reached?(String.t() | nil, String.t() | nil, any()) :: boolean()
   def reached?(_adp_id, _ad_ad_id, nil), do: false
   def reached?(_adp_id, nil, _user_id), do: false
-  def reached?(adp_id, ad_ad_id, user_id), do: count(adp_id, ad_ad_id, user_id) >= impression_cap()
+
+  def reached?(adp_id, ad_ad_id, user_id),
+    do: count(adp_id, ad_ad_id, user_id) >= impression_cap()
 
   @doc "How many times this ad has been shown to this user inside the window."
   @spec count(String.t(), String.t(), String.t()) :: non_neg_integer()

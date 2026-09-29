@@ -138,19 +138,20 @@ defmodule MoraApi.Controllers.Event do
     with {:ok, type} <- parse_type(params["type"]),
          {:ok, timestamp} <- parse_timestamp(params["timestamp"]),
          true <- present?(params["target_id"]) do
-      {:ok, %{
-        "type" => type,
-        "target_id" => params["target_id"],
-        "timestamp" => timestamp,
-        "adp_id" => params["adp_id"],
-        "source_id" => params["source_id"],
-        "user_id" => params["user_id"],
-        "session_id" => params["session_id"],
-        "ad_ad_id" => ad_ad_id_from(params),
-        "ad_campaign_id" => ad_campaign_id_from(params),
-        "slot_id" => context_get(params, "slot_id"),
-        "request_id" => context_get(params, "request_id")
-      }}
+      {:ok,
+       %{
+         "type" => type,
+         "target_id" => params["target_id"],
+         "timestamp" => timestamp,
+         "adp_id" => params["adp_id"],
+         "source_id" => params["source_id"],
+         "user_id" => params["user_id"],
+         "session_id" => params["session_id"],
+         "ad_ad_id" => ad_ad_id_from(params),
+         "ad_campaign_id" => ad_campaign_id_from(params),
+         "slot_id" => context_get(params, "slot_id"),
+         "request_id" => context_get(params, "request_id")
+       }}
     else
       _ -> {:error, "invalid tracking event"}
     end

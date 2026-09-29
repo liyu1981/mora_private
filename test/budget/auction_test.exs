@@ -28,7 +28,10 @@ defmodule Mora.Budget.AuctionTest do
   end
 
   defp ad(aid \\ @ad, extra \\ %{}) do
-    Map.merge(%{aid: aid, adp_id: @adp_id, ad_campaign_id: "c1", placement: %{slot_id: "slot1"}}, extra)
+    Map.merge(
+      %{aid: aid, adp_id: @adp_id, ad_campaign_id: "c1", placement: %{slot_id: "slot1"}},
+      extra
+    )
   end
 
   defp results(winners) do
@@ -77,7 +80,8 @@ defmodule Mora.Budget.AuctionTest do
 
       assert FrequencyCap.count(@adp_id, @ad, "user_capped") == cap
 
-      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_capped"}) == []
+      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_capped"}) ==
+               []
     end
 
     test "stops capping just below the threshold" do
@@ -87,7 +91,8 @@ defmodule Mora.Budget.AuctionTest do
         FrequencyCap.record_impression(@adp_id, @ad, "user_capped")
       end
 
-      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_capped"}) == [ad()]
+      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_capped"}) ==
+               [ad()]
     end
 
     test "an unattributed request is not capped" do
@@ -105,7 +110,9 @@ defmodule Mora.Budget.AuctionTest do
     test "a different user is unaffected by the cap" do
       FrequencyCap.record_impression(@adp_id, @ad, "user_one")
 
-      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_two"}) == [ad()]
+      assert BudgetAuction.filter_available([ad()], %{adp_id: @adp_id, user_id: "user_two"}) == [
+               ad()
+             ]
     end
   end
 

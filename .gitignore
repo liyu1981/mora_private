@@ -29,3 +29,6 @@ mora-*.tar
 
 # Temporary files, for example, from tests.
 /tmp/
+
+# docs and env
+.env

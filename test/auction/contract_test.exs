@@ -27,6 +27,7 @@ defmodule Mora.Auction.ContractTest do
       assert ad.adp_id == "adp1"
       assert ad.placement == %{slot_id: "slot1"}
       assert ad.bidding == %{budget: 100.0, cost_bias: :cpm}
+
       assert ad.slots == [
                %{id: "slot1", ctr: 1.0, weight: 1.0},
                %{id: "slot2", ctr: 1.0, weight: 1.0}

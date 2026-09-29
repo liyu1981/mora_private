@@ -78,6 +78,8 @@ defmodule MoraApi.Controllers.AdServe do
   end
 
   defp serve(conn, init_pipeline, source_id, request_key, token) do
+    started = System.monotonic_time()
+
     pipeline =
       init_pipeline
       |> Mora.Recall.recall_ads()
@@ -92,6 +94,7 @@ defmodule MoraApi.Controllers.AdServe do
 
     response = Mora.Render.render(pipeline, base_url: base_url(conn), source_id: source_id)
     Mora.Idempotency.complete(request_key, token, response)
+    emit_metrics(pipeline, response, started)
 
     conn
     |> put_status(:ok)
@@ -103,12 +106,45 @@ defmodule MoraApi.Controllers.AdServe do
       reraise e, __STACKTRACE__
   end
 
+  # An ad server that returns nothing quickly is a failure that no latency metric
+  # would show, so every stage's yield is published.
+  defp emit_metrics(pipeline, response, started) do
+    count = length(Map.get(response, "ads", []))
+
+    :telemetry.execute(Mora.Metrics.serve_event(), %{
+      ads: %{count: count, returned: count},
+      empty: count == 0
+    })
+
+    recalled = Map.get(pipeline, :ads_recalled) || []
+    after_budget = Map.get(pipeline, :ads_after_budget) || recalled
+
+    :telemetry.execute(Mora.Metrics.recall_event(), %{
+      candidate: %{count: length(recalled)},
+      after: %{budget_filter: %{count: length(after_budget)}}
+    })
+
+    results = Map.get(pipeline, :auction_results) || %{}
+
+    :telemetry.execute(Mora.Metrics.auction_event(), %{
+      winners: %{count: length(Map.get(results, :winning_bids) || [])},
+      type: Map.get(pipeline, :auction_type)
+    })
+
+    :telemetry.execute(Mora.Metrics.serve_event() ++ [:stop], %{}, %{
+      duration: System.monotonic_time() - started
+    })
+  end
+
   defp filter_by_budget(pipeline) do
-    Map.put(
-      pipeline,
-      :ads_biddings,
-      Mora.Budget.Auction.filter_available(pipeline.ads_biddings, pipeline)
-    )
+    kept = Mora.Budget.Auction.filter_available(pipeline.ads_biddings, pipeline)
+
+    Mora.Metrics.budget_event()
+    |> :telemetry.execute(%{exhausted: length(pipeline.ads_biddings) - length(kept)})
+
+    pipeline
+    |> Map.put(:ads_biddings, kept)
+    |> Map.put(:ads_after_budget, kept)
   end
 
   defp reserve_budget(pipeline) do

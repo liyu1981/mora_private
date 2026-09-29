@@ -101,6 +101,7 @@ defmodule MoraApi.Controllers.EventTest do
       |> MoraWeb.Endpoint.call([])
 
     assert conn.status == 200
+
     assert Plug.Conn.get_resp_header(conn, "access-control-allow-origin") == [
              "https://publisher.example"
            ]

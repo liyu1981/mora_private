@@ -220,7 +220,11 @@ defmodule Mora.Signal.Producer do
       |> Keyword.merge(Keyword.take(opts, [:topic, :kafka_hosts, :partitions]))
 
     Keyword.merge(
-      [topic: @default_topic, kafka_hosts: [{"localhost", 9092}], partitions: @default_partitions],
+      [
+        topic: @default_topic,
+        kafka_hosts: [{"localhost", 9092}],
+        partitions: @default_partitions
+      ],
       configured
     )
   end

@@ -1,0 +1,4 @@
+# Build:  docker build -t mora:local .
+# Run:    docker run --env-file .env -p 4000:4000 mora:local
+#
+# Migrations deliberately do not run at boot; see the note in the Dockerfile.

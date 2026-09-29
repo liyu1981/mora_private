@@ -41,7 +41,11 @@ defmodule Mora.Render do
   def render(pipeline, opts \\ []) do
     base_url = Keyword.get(opts, :base_url)
     currency = Keyword.get(opts, :currency, "USD")
-    identity = %{"adp_id" => Map.get(pipeline, :adp_id), "source_id" => Keyword.get(opts, :source_id)}
+
+    identity = %{
+      "adp_id" => Map.get(pipeline, :adp_id),
+      "source_id" => Keyword.get(opts, :source_id)
+    }
 
     # the user/session live on the pipeline, not on the ad, and are needed by the
     # tracking pixel for frequency capping and audience analysis

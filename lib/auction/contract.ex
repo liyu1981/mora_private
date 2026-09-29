@@ -20,7 +20,11 @@ defmodule Mora.Auction.Contract do
   # defines no targeting function with these names.
   @combinators ["and", "or", "not"]
 
-  @type slot :: %{required(:id) => String.t(), optional(:ctr) => float(), optional(:weight) => float()}
+  @type slot :: %{
+          required(:id) => String.t(),
+          optional(:ctr) => float(),
+          optional(:weight) => float()
+        }
 
   @type ad :: %{
           required(:aid) => String.t() | nil,
@@ -89,6 +93,7 @@ defmodule Mora.Auction.Contract do
   """
   @spec normalize_bidding(term()) :: map()
   def normalize_bidding(nil), do: %{}
+
   def normalize_bidding(%{} = bidding) do
     cond do
       has?(bidding, "cpm") -> %{cpm: to_float(fetch(bidding, "cpm"))}
@@ -113,6 +118,7 @@ defmodule Mora.Auction.Contract do
   """
   @spec normalize_placement(term()) :: map()
   def normalize_placement(nil), do: %{}
+
   def normalize_placement(%{} = placement) do
     case fetch(placement, "slot_id") do
       nil -> placement
@@ -126,6 +132,7 @@ defmodule Mora.Auction.Contract do
   defp maybe_put(map, key, value), do: Map.put(map, key, value)
 
   defp cost_bias(bias) when is_atom(bias), do: bias
+
   defp cost_bias(bias) when is_binary(bias) do
     if bias in @cost_biases, do: String.to_existing_atom(bias), else: nil
   end

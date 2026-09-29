@@ -69,18 +69,30 @@ defmodule Mora.Budget do
   Returns 0 when no cap has been configured, which means the ad is not budget
   controlled and must not be bid on by a budget-aware auction.
   """
-  @spec available_micros(String.t(), Date.t() | nil) :: integer()
-  def available_micros(ad_ad_id, day \\ nil) do
-    case cap(ad_ad_id, day) do
+  @spec available_micros(String.t(), String.t(), Date.t() | nil) :: integer()
+  def available_micros(ad_ad_id, adp_id, day \\ nil) do
+    case cap(ad_ad_id, adp_id, day) do
       nil -> 0
       cap -> AdBudgetDailyCap.available_micros(cap)
     end
   end
 
-  @doc "The cap row for an ad and day, or nil."
-  @spec cap(String.t(), Date.t() | nil) :: AdBudgetDailyCap.t() | nil
-  def cap(ad_ad_id, day \\ nil) do
-    Repo.get_by(AdBudgetDailyCap, ad_ad_id: ad_ad_id, day: today(day))
+  @doc """
+  The cap row for an ad and day, scoped to a publisher.
+
+  The publisher is part of the lookup rather than an afterthought: `ad_ad_id` is a
+  nanoid, so keying on it alone would let a caller that learned another publisher's ad
+  id read that publisher's budget.
+  """
+  @spec cap(String.t(), String.t() | nil, Date.t() | nil) :: AdBudgetDailyCap.t() | nil
+  def cap(ad_ad_id, adp_id \\ nil, day \\ nil) do
+    query = from c in AdBudgetDailyCap, where: c.ad_ad_id == ^ad_ad_id and c.day == ^today(day)
+
+    # a nil adp_id means "any publisher", which the servability check uses to tell a
+    # missing row apart from another publisher's row; Ecto will not compare to nil
+    query = if is_binary(adp_id), do: where(query, [c], c.adp_id == ^adp_id), else: query
+
+    Repo.one(query)
   end
 
   @doc """
@@ -118,7 +130,9 @@ defmodule Mora.Budget do
                 else: %{}
 
             existing
-            |> AdBudgetDailyCap.changeset(Map.merge(attrs, Map.merge(%{day: day, cap_micros: cap_micros}, totals)))
+            |> AdBudgetDailyCap.changeset(
+              Map.merge(attrs, Map.merge(%{day: day, cap_micros: cap_micros}, totals))
+            )
             |> Repo.update!()
         end
 
@@ -161,8 +175,11 @@ defmodule Mora.Budget do
     #
     # Note the return shape: Repo.transaction/2 rolls back when the function returns
     # {:ok, _} or {:error, _}, so the reservation struct is returned bare.
+    adp_id = Map.get(attrs, :adp_id)
+
     Repo.transaction(fn ->
-      with {:ok, cap} <- fetch_cap(ad_ad_id, day),
+      with :ok <- require_publisher!(adp_id),
+           {:ok, cap} <- fetch_cap(ad_ad_id, adp_id, day),
            :ok <- increment_reserved(cap, amount_micros),
            {:ok, reservation} <- insert_reservation(attrs, amount_micros, day) do
         reservation
@@ -252,7 +269,8 @@ defmodule Mora.Budget do
           release_reserved(
             reservation.ad_ad_id,
             reservation.amount_micros,
-            reservation.day || today()
+            reservation.day || today(),
+            reservation.adp_id
           )
 
           :released
@@ -314,12 +332,17 @@ defmodule Mora.Budget do
 
   # --- internals -------------------------------------------------------------
 
-  defp fetch_cap(ad_ad_id, day) do
-    case cap(ad_ad_id, day) do
+  defp fetch_cap(ad_ad_id, adp_id, day) do
+    case cap(ad_ad_id, adp_id, day) do
       nil -> {:error, :no_budget}
       cap -> {:ok, cap}
     end
   end
+
+  # A reservation without a publisher cannot be scoped, so it is refused rather than
+  # trusted.
+  defp require_publisher!(nil), do: {:error, :missing_adp_id}
+  defp require_publisher!(_adp_id), do: :ok
 
   # The conditional UPDATE is the budget check: it only matches while enough budget
   # remains, and returns 0 rows when it does not. The arithmetic has to be a
@@ -328,8 +351,7 @@ defmodule Mora.Budget do
     query =
       from c in AdBudgetDailyCap,
         where: c.id == ^cap.id,
-        where:
-          fragment("cap_micros - spent_micros - reserved_micros >= ?", ^amount_micros)
+        where: fragment("cap_micros - spent_micros - reserved_micros >= ?", ^amount_micros)
 
     # update_all/2 returns {count, result}; the count is what says whether the
     # conditional matched
@@ -356,24 +378,30 @@ defmodule Mora.Budget do
     |> DateTime.truncate(:microsecond)
   end
 
+  # The publisher is part of the lookup so a track id from one publisher can never
+  # commit another publisher's hold.
   defp find_reservation(attrs) do
     request_id = Map.get(attrs, :request_id)
     track_id = Map.get(attrs, :track_id)
+    adp_id = Map.get(attrs, :adp_id)
 
     cond do
       is_binary(request_id) and is_binary(track_id) ->
-        Repo.get_by(AdSpendReservation, request_id: request_id, track_id: track_id)
-
-      is_binary(track_id) ->
-        Repo.one(
-          from r in AdSpendReservation,
-            where: r.track_id == ^track_id,
-            order_by: [desc: r.id],
-            limit: 1
+        Repo.get_by(AdSpendReservation,
+          request_id: request_id,
+          track_id: track_id,
+          adp_id: adp_id
         )
 
+      is_binary(track_id) ->
+        query = from r in AdSpendReservation, where: r.track_id == ^track_id
+        query = if is_binary(adp_id), do: where(query, [r], r.adp_id == ^adp_id), else: query
+        Repo.one(from q in query, order_by: [desc: q.id], limit: 1)
+
       is_binary(request_id) ->
-        Repo.get_by(AdSpendReservation, request_id: request_id)
+        query = from r in AdSpendReservation, where: r.request_id == ^request_id
+        query = if is_binary(adp_id), do: where(query, [r], r.adp_id == ^adp_id), else: query
+        Repo.one(from q in query, order_by: [desc: q.id], limit: 1)
 
       true ->
         nil
@@ -385,7 +413,7 @@ defmodule Mora.Budget do
 
     query =
       from c in AdBudgetDailyCap,
-        where: c.ad_ad_id == ^ad_ad_id and c.day == ^day
+        where: c.ad_ad_id == ^ad_ad_id and c.adp_id == ^reservation.adp_id and c.day == ^day
 
     {_count, _result} =
       Repo.update_all(query,
@@ -399,11 +427,14 @@ defmodule Mora.Budget do
     :ok
   end
 
-  defp release_reserved(ad_ad_id, amount_micros, day) do
-    Repo.update_all(
-      from(c in AdBudgetDailyCap, where: c.ad_ad_id == ^ad_ad_id and c.day == ^day),
-      inc: [reserved_micros: -amount_micros]
-    )
+  defp release_reserved(ad_ad_id, amount_micros, day, adp_id) do
+    query =
+      from c in AdBudgetDailyCap,
+        where: c.ad_ad_id == ^ad_ad_id and c.day == ^day
+
+    query = if is_binary(adp_id), do: where(query, [c], c.adp_id == ^adp_id), else: query
+
+    Repo.update_all(query, inc: [reserved_micros: -amount_micros])
 
     :ok
   end

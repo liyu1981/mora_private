@@ -10,8 +10,15 @@ defmodule Mora.MixProject do
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
-      test_coverage: [tool: ExCoveralls],
-      preferred_cli_env: [
+      test_coverage: [tool: ExCoveralls]
+    ]
+  end
+
+  # `preferred_envs` lives under `def cli`; the old `:preferred_cli_env` in
+  # `def project` is deprecated and warns on every mix invocation.
+  def cli do
+    [
+      preferred_envs: [
         coveralls: :test,
         "coveralls.detail": :test,
         "coveralls.post": :test,

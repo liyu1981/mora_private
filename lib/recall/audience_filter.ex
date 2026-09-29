@@ -26,7 +26,13 @@ defmodule Mora.Recall.AudienceFilter do
       ad
     else
       user_context =
-        AudienceUserContext.gen_context(:audience_filter, adp_id, user_id, session_id, target_spec)
+        AudienceUserContext.gen_context(
+          :audience_filter,
+          adp_id,
+          user_id,
+          session_id,
+          target_spec
+        )
 
       if Expression.eval(target_spec, user_context) do
         ad

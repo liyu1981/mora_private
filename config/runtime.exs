@@ -8,6 +8,8 @@ import Config
 # The block below contains prod specific runtime configuration.
 
 if config_env() == :prod do
+  # Every credential is read from the environment in production. config.exs holds
+  # development defaults only; see .env.example for the full list.
   config :mora, Mora.Vault,
     ciphers: [
       default: {
@@ -16,9 +18,73 @@ if config_env() == :prod do
       }
     ]
 
-  # signs the tracking pixel URLs; rotating it invalidates in-flight URLs
+  # Signs the tracking pixel URLs. Rotating it invalidates in-flight URLs, so treat
+  # it as rotate-with-overlap or accept a short window of dropped impressions.
+  config :mora, :tracking_secret, System.fetch_env!("TRACKING_SECRET")
+
+  config :mora, Mora.ChRepo,
+    url: System.fetch_env!("CLICKHOUSE_URL"),
+    username: System.fetch_env!("CLICKHOUSE_USER"),
+    password: System.fetch_env!("CLICKHOUSE_PASSWORD"),
+    database: System.fetch_env!("CLICKHOUSE_DATABASE")
+
+  config :mora, Mora.Redix,
+    host: System.get_env("REDIS_HOST", "localhost"),
+    port: String.to_integer(System.get_env("REDIS_PORT", "6379")),
+    database: String.to_integer(System.get_env("REDIS_DATABASE", "1")),
+    pool_size: String.to_integer(System.get_env("REDIS_POOL_SIZE", "5")),
+    max_overflow: String.to_integer(System.get_env("REDIS_MAX_OVERFLOW", "2"))
+
+  config :mora, Mora.OpenSearch,
+    url: System.fetch_env!("OPENSEARCH_URL"),
+    username: System.get_env("OPENSEARCH_USERNAME"),
+    password: System.get_env("OPENSEARCH_PASSWORD")
+
+  # KAFKA_HOSTS is a comma-separated host:port list, because an env var cannot hold
+  # a list of tuples. Parsed inline: runtime.exs is a script, so a defp would not be in
+  # scope for the config call above it.
+  kafka_hosts =
+    System.fetch_env!("KAFKA_HOSTS")
+    |> String.split(",", trim: true)
+    |> Enum.map(fn endpoint ->
+      [host, port] = String.split(String.trim(endpoint), ":")
+      {host, String.to_integer(port)}
+    end)
+
+  config :mora, Mora.Signal.Producer,
+    topic: System.get_env("KAFKA_TOPIC", "mora.signal.cxr"),
+    kafka_hosts: kafka_hosts,
+    partitions: String.to_integer(System.get_env("KAFKA_PARTITIONS", "2"))
+
+  config :mora, Mora.Signal.Consumer,
+    concurrency: String.to_integer(System.get_env("KAFKA_CONSUMER_CONCURRENCY", "4"))
+
+  # Budget holds whose impression never arrived come back after this long.
+  config :mora, Mora.Budget.Sweeper,
+    interval_ms: String.to_integer(System.get_env("BUDGET_SWEEPER_INTERVAL_MS", "60000"))
+
+  # Per-user impression cap, enforced on the serve path.
+  config :mora, Mora.Budget.FrequencyCap,
+    impression_cap: String.to_integer(System.get_env("FREQUENCY_IMPRESSION_CAP", "3")),
+    window_seconds: String.to_integer(System.get_env("FREQUENCY_WINDOW_SECONDS", "86400"))
+
+  # Refuse any token that is not a production token. On by default: a development or
+  # test token that leaks into a deployment is a credential with no rotation story.
   config :mora,
-    tracking_secret: System.fetch_env!("TRACKING_SECRET")
+         :require_production_tokens,
+         String.to_existing_env("REQUIRE_PRODUCTION_TOKENS", "true") == "true"
+
+  # How long a retry of an identical ad request replays the original answer.
+  config :mora,
+         :idempotency_ttl_seconds,
+         String.to_integer(System.get_env("IDEMPOTENCY_TTL_SECONDS", "300"))
+
+  config :mora, Mora.RateLimit,
+    serve_limit: String.to_integer(System.get_env("SERVE_RATE_LIMIT", "1000")),
+    serve_window_seconds: String.to_integer(System.get_env("SERVE_RATE_WINDOW", "1")),
+    # a page fires several pixels, so the pixel ceiling is much higher
+    pixel_limit: String.to_integer(System.get_env("PIXEL_RATE_LIMIT", "10000")),
+    pixel_window_seconds: String.to_integer(System.get_env("PIXEL_RATE_WINDOW", "1"))
 end
 
 # ## Using releases

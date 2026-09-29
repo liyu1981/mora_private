@@ -13,9 +13,7 @@ defmodule Mora.Auction do
   VCG prices each winner against the slot CTRs, so dropping it raises `KeyError`
   whenever at least one ad is recalled.
   """
-  def do_auction(
-        %{id: id, ads_biddings: ads_biddings, auction_type: auction_type} = pipeline
-      ) do
+  def do_auction(%{id: id, ads_biddings: ads_biddings, auction_type: auction_type} = pipeline) do
     results =
       case auction_type do
         "gsp" -> do_gsp_auction(build_request(id, ads_biddings, pipeline))

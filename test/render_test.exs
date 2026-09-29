@@ -75,7 +75,10 @@ defmodule Mora.RenderTest do
       |> Render.render(base_url: "https://ads.example.com/")
       |> Map.fetch!("ads")
 
-    assert String.starts_with?(absolute["track"]["click_url"], "https://ads.example.com/api/event?")
+    assert String.starts_with?(
+             absolute["track"]["click_url"],
+             "https://ads.example.com/api/event?"
+           )
   end
 
   test "renders an empty ad list when nothing won" do

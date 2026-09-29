@@ -40,7 +40,9 @@ defmodule Mora.Recall.AdsIndexer do
   def documents(adp_id \\ nil) do
     ads_query(adp_id)
     |> Repo.all()
-    |> Enum.map(fn {ad, campaign, creative} -> AdsProjector.to_document(ad, campaign, creative) end)
+    |> Enum.map(fn {ad, campaign, creative} ->
+      AdsProjector.to_document(ad, campaign, creative)
+    end)
   end
 
   # The publisher filter is applied conditionally: `or is_nil(^x) or col == ^x` is

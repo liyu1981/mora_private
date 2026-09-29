@@ -8,7 +8,9 @@ defmodule Mora.Recall.AudienceUserContextTest do
 
   test "gen_context" do
     with_mock(AudienceUserContext.ContextQuery, [:passthrough],
-      query_user_data: fn _, _, _ -> {:ok, %{"gender" => "male", "age_min" => 20, "age_max" => 20}} end,
+      query_user_data: fn _, _, _ ->
+        {:ok, %{"gender" => "male", "age_min" => 20, "age_max" => 20}}
+      end,
       query_session_data: fn _, _, _ -> {:ok, %{}} end
     ) do
       ctx =

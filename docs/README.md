@@ -20,8 +20,10 @@ Internal engineering docs for the Mora ad server.
 
 ## Status
 
-Mora is **mid-build**, but **Phase 0 of the roadmap is complete**: the pipeline now
-serves a real ad from real data, end to end.
+Mora is **mid-build**, but **phases 0–2 and 4 are complete, and phase 3's behaviour
+is**: the pipeline serves a real ad from real data end to end, spend is enforced by an
+authoritative ledger, the tracking pixel is off the request path, and the release builds,
+boots and is covered by CI.
 
 What works today (verified against Postgres, ClickHouse, Redis and OpenSearch):
 
@@ -42,8 +44,33 @@ curl -X POST localhost:4000/api/ad_serve \
 This returns a rendered creative with a cost, a landing URL, and signed impression
 and click tracking URLs; firing the impression URL records a row in ClickHouse.
 
-The remaining blockers are budget enforcement (Phase 2) and the pixel service split
-(Phase 3) — see [roadmap.md](roadmap.md).
+The one deliberate omission is the umbrella extraction that would deploy the pixel path
+as a separate service (phase 3, task 21) — see [roadmap.md](roadmap.md#phase-3-split-the-pixel-path).
+
+## Running it
+
+```bash
+docker compose up -d                 # postgres, clickhouse, redis, opensearch, kafka
+mix setup
+mix ecto.create && mix ecto.migrate
+mix run priv/repo/seeds.exs
+mix mora.bootstrap                   # redis runtime context
+mix mora.index_ads                   # project ads into the recall index
+mix phx.server
+```
+
+Health: `GET /api/health/live` (liveness) and `GET /api/health/ready` (readiness,
+gated only on Postgres and OpenSearch).
+
+A release builds and boots:
+
+```bash
+MIX_ENV=prod mix release --overwrite
+_build/prod/rel/mora/bin/mora start
+```
+
+Every credential is read from the environment in production; see
+[.env.example](../.env.example).
 
 ### Toolchain
 

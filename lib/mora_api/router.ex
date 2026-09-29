@@ -27,6 +27,14 @@ defmodule MoraApi.Router do
     get "/openapi", Controllers.OpenApi, :openapi
   end
 
+  scope "/", MoraApi do
+    pipe_through :public_unauthenticated
+
+    # probes: no credential, and deliberately outside the authenticated pipeline
+    get "/health/live", Controllers.Health, :live
+    get "/health/ready", Controllers.Health, :ready
+  end
+
   # the tracking pixel: authenticated by the HMAC signature in its own URL
   scope "/", MoraApi do
     pipe_through :public_api

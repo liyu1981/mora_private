@@ -75,7 +75,8 @@ defmodule Mora.IdempotencyTest do
         slots: ["slot1"]
       }
 
-      assert Idempotency.request_key(pipeline) == Idempotency.request_key(Map.put(pipeline, :id, "x"))
+      assert Idempotency.request_key(pipeline) ==
+               Idempotency.request_key(Map.put(pipeline, :id, "x"))
     end
 
     test "a different recall spec is a different request" do

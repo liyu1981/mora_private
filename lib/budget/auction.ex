@@ -19,6 +19,7 @@ defmodule Mora.Budget.Auction do
 
   alias Mora.Budget
   alias Mora.Budget.FrequencyCap
+  alias Mora.Repo.AdBudgetDailyCap
   alias Mora.Render
 
   @doc """
@@ -41,21 +42,36 @@ defmodule Mora.Budget.Auction do
     ad_ad_id = Map.get(ad, :aid)
 
     # an ad we cannot account for is an ad we cannot bill, so do not serve it
-    is_binary(ad_ad_id) and has_budget?(ad_ad_id) and not FrequencyCap.reached?(adp_id, ad_ad_id, user_id)
+    is_binary(ad_ad_id) and is_binary(adp_id) and has_budget?(ad_ad_id, adp_id) and
+      not FrequencyCap.reached?(adp_id, ad_ad_id, user_id)
   end
 
   @doc """
-  Whether the ad has budget left.
+  Whether the ad has budget left, for this publisher.
 
-  An ad with no cap row is not budget controlled and is left servable: budget control
-  is opt-in per ad, and reading "no cap" as "no money" would silently stop serving
-  every unbudgeted ad.
+  Three cases, and the middle one is the one that matters:
+
+    * a cap exists for this ad *and* this publisher — servable while money remains
+    * a cap exists for this ad but under *another* publisher — not servable. The ad is
+      not this publisher's inventory, and treating the missing row as "unbudgeted"
+      would fail open
+    * no cap exists at all — budget control is opt-in, so an unbudgeted ad is servable.
+      Reading that as "no money" would silently stop serving every unbudgeted ad
   """
-  @spec has_budget?(String.t()) :: boolean()
-  def has_budget?(ad_ad_id) do
-    case Budget.cap(ad_ad_id) do
-      nil -> true
-      _cap -> Budget.available_micros(ad_ad_id) > 0
+  @spec has_budget?(String.t(), String.t() | nil) :: boolean()
+  def has_budget?(ad_ad_id, adp_id) do
+    cond do
+      # a cap for this ad under this publisher: servable while money remains
+      match?(%AdBudgetDailyCap{}, Budget.cap(ad_ad_id, adp_id)) ->
+        Budget.available_micros(ad_ad_id, adp_id) > 0
+
+      # a cap exists, but for another publisher: not this publisher's inventory
+      match?(%AdBudgetDailyCap{}, Budget.cap(ad_ad_id)) ->
+        false
+
+      # no cap at all: budget control is opt-in
+      true ->
+        true
     end
   end
 

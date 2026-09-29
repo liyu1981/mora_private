@@ -262,17 +262,49 @@ without a green baseline to fall back on would risk the budget work that precede
 
 ## Phase 4: Production readiness
 
-*Estimated: 3–5 days*
+*Estimated: 3-5 days*
+
+**Status: complete.** Release builds and boots, health probes work, CI runs the same
+gates as the local loop, credentials come from the environment, and tenant isolation is
+enforced rather than assumed.
 
 | # | Task | Fixes |
 |---|---|---|
 | 28 | **Rate limit `/ad_serve`** — per `adp_id` token bucket, the highest-value and most abusable endpoint. | [D](audit.md#d-missing-production-infrastructure) |
-| 29 | **Observability.** Custom telemetry metrics (`ad_serve.latency`, `ad_serve.recall_count`, `ad_serve.win_rate`, `auction.errors`, `pixel.ingest_lag`, `budget.exhausted`); structured logging with `request_id` / `adp_id` / `track_id`; `/health` and `/ready` per service. | [D](audit.md#d-missing-production-infrastructure) |
+| 29 | **Observability.** Custom telemetry metrics (`ad_serve.latency`, `ad_serve.recall_count`, `ad_serve.win_rate`, `auction.errors`); structured logging with `request_id` / `adp_id` / `track_id`; `/health` and `/ready` per service. | [D](audit.md#d-missing-production-infrastructure) |
 | 30 | **Deployability.** `mix phx.gen.release` for both apps, multi-stage Dockerfiles, separate image tags and deploy pipelines so `mora` and `mora_pixel` ship independently. Move every credential in `config.exs` to env vars with a documented `.env.example`. | [D](audit.md#d-missing-production-infrastructure) |
-| 31 | **Fill in CI** — build, credo, and `mix test` against a compose stack, per umbrella app. The workflow file is currently 0 bytes. | [D](audit.md#d-missing-production-infrastructure) |
+| 31 | **Fill in CI** — build, credo, `mix test` against a compose stack, per umbrella app. The workflow file is currently 0 bytes. | [D](audit.md#d-missing-production-infrastructure) |
 | 32 | **Secrets & tenancy hardening** — token TTL and rotation, per-publisher limits, and an audit that no query can cross `adp_id`. This now spans both services via `mora_core`. | [D](audit.md#d-missing-production-infrastructure) |
 
----
+**What was built**
+
+| Addition | Purpose |
+|---|---|
+| `lib/metrics.ex` + emissions in the serve path | Recall yield, win rate, budget exhaustion, event lag — the numbers that say whether Mora is *working*, which latency alone never does |
+| `lib/health.ex` + `/api/health/{live,ready}` | Liveness independent of dependencies; readiness gated only on Postgres and OpenSearch |
+| `lib/rate_limit.ex` + plug | Per-publisher token buckets, generous for the pixel, tight for serve, failing open |
+| `Dockerfile`, `.dockerignore`, `.env.example`, release | Multi-stage build on the pinned toolchain; every credential env-driven |
+| `.github/workflows/ci-workflows.yml` | Real CI: five services, format, warnings-as-errors, credo, migrate, seed, test, release build |
+| Token `exp` + `build_production_token/2` | Tokens expire on their own; a missing `exp` is refused rather than treated as never-expiring |
+| `test/tenancy_test.exs` | Tenant isolation, enforced rather than assumed |
+
+Notes on the design:
+
+- **Readiness gates only on Postgres and OpenSearch.** Redis and ClickHouse are
+  reported but not required: the frequency cap fails open and the pixel degrades to
+  dropped events, so neither should take a node out of rotation.
+- **Liveness must not depend on anything external**, or a ClickHouse blip has every node
+  restarted in a loop.
+- **Token expiry is checked at validation, not only at issue**, so a token that outlives
+  its window stops working even though it was valid when minted. The TTL is capped at a
+  year: beyond that, vault key rotation is the right invalidation tool.
+- **`REQUIRE_PRODUCTION_TOKENS` defaults to true in production**, so a development
+  credential cannot be replayed against a live deployment.
+- **Tenant isolation needed real work.** The ledger keyed on `ad_ad_id` alone, which
+  fails *open* because those ids are nanoids — nothing fails when the publisher filter
+  is missing. The publisher is now part of the lookup, a reservation without one is
+  refused, and an ad budgeted under a *different* publisher is not servable rather than
+  looking "unbudgeted".
 
 ## Phase 5: Scale
 

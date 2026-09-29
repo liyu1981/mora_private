@@ -123,7 +123,11 @@ defmodule Mora.AuctionTest do
       req = Auction.build_request("req", [ad_with_bid], %{slots: ["slot1", "slot1", "slot2"]})
 
       assert req.id == "req"
-      assert req.slots == [%{id: "slot1", ctr: 1.0, weight: 1.0}, %{id: "slot2", ctr: 1.0, weight: 1.0}]
+
+      assert req.slots == [
+               %{id: "slot1", ctr: 1.0, weight: 1.0},
+               %{id: "slot2", ctr: 1.0, weight: 1.0}
+             ]
 
       # the bid is flattened, and the ad it carries does not repeat the bid
       assert [%{id: @id1, cpm: 1.0, ad: ^ad}] = req.bids

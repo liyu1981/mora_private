@@ -40,7 +40,9 @@ defmodule Mora.Tracking do
   @spec verify(map(), String.t() | nil) :: boolean()
   def verify(params, signature) when is_binary(signature) do
     expected = sign(params)
-    byte_size(expected) == byte_size(signature) and Plug.Crypto.secure_compare(expected, signature)
+
+    byte_size(expected) == byte_size(signature) and
+      Plug.Crypto.secure_compare(expected, signature)
   end
 
   def verify(_params, _signature), do: false
