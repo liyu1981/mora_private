@@ -46,6 +46,20 @@ Recall types:
 - `category` → `{"term": {"categories": <expr>}}`
 - `custom_query` → passed through verbatim
 
+#### Shared contracts
+
+Two modules exist because the same names or rules are needed in several places, and a
+divergence between them is silent:
+
+- `Mora.Auction.Contract` — the canonical internal ad shape. Recall projects hits into
+  it; Bidding, Auction and Render consume it.
+- `Mora.Signal.Event` — the tracking event wire format. `Mora.Render` builds it, the
+  pixel sends it, `Mora.Signal.Consumer` reads it and `Mora.Tracking` signs it. The
+  field names used to be literals repeated across all four.
+- `Mora.Budget.Money` — micros conversion. Money is stored as integer micros; the
+  conversion has had three separate defects (a `Decimal` that read as zero, truncation
+  that made a bid free, float drift over a long day) and now has one home and a test.
+
 ### 2. Bidding — `lib/bidding/`
 
 | Module | Role |

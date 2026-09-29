@@ -47,14 +47,6 @@ defmodule Mora.Tracking do
 
   def verify(_params, _signature), do: false
 
-  @doc "The publisher fields carried in a tracking URL."
-  @spec identity(map()) :: map()
-  def identity(%{adp_id: adp_id, source_id: source_id}) when is_binary(source_id) do
-    %{"adp_id" => adp_id, "source_id" => source_id}
-  end
-
-  def identity(_params), do: %{}
-
   defp to_param(nil), do: ""
   defp to_param(value), do: to_string(value)
 

@@ -22,6 +22,7 @@ defmodule Mora.Signal.Consumer do
   alias Mora.Budget.FrequencyCap
   alias Mora.ChRepo
   alias Mora.ChRepo.SignalCxr
+  alias Mora.Signal.Event
 
   @default_group_id "mora_signal_consumer"
   @default_topic "mora.signal.cxr"
@@ -102,7 +103,7 @@ defmodule Mora.Signal.Consumer do
 
   defp apply_event(payload, event_id) do
     with :ok <- write_analytics_copy(payload, event_id) do
-      case Map.get(payload, "type") do
+      case Event.get(payload, "type") do
         0 -> commit_budget(payload, event_id)
         _other -> :ok
       end
@@ -138,13 +139,14 @@ defmodule Mora.Signal.Consumer do
 
     case Budget.commit(%{
            ad_ad_id: ad_ad_id,
-           adp_id: Map.get(payload, "adp_id"),
+           adp_id: Event.get(payload, "adp_id"),
            ad_campaign_id: ad_campaign_id_from(payload),
-           slot_id: Map.get(payload, "slot_id"),
-           request_id: Map.get(payload, "request_id"),
-           track_id: Map.get(payload, "target_id"),
-           source_id: Map.get(payload, "source_id"),
-           user_id: Map.get(payload, "user_id"),
+           slot_id: Event.get(payload, "slot_id"),
+           request_id: Event.get(payload, "request_id"),
+           # the wire name is target_id; internally the reservation is keyed by track
+           track_id: Event.get(payload, "target_id"),
+           source_id: Event.get(payload, "source_id"),
+           user_id: Event.get(payload, "user_id"),
            event_id: event_id,
            kind: :impression
          }) do
@@ -158,9 +160,9 @@ defmodule Mora.Signal.Consumer do
   end
 
   defp record_frequency(payload, ad_ad_id) do
-    with adp_id when is_binary(adp_id) <- Map.get(payload, "adp_id"),
+    with adp_id when is_binary(adp_id) <- Event.get(payload, "adp_id"),
          ad_ad_id when is_binary(ad_ad_id) <- ad_ad_id,
-         user_id when is_binary(user_id) <- Map.get(payload, "user_id") do
+         user_id when is_binary(user_id) <- Event.get(payload, "user_id") do
       FrequencyCap.record_impression(adp_id, ad_ad_id, user_id)
     else
       # an unattributed event cannot be capped against a user
@@ -173,14 +175,14 @@ defmodule Mora.Signal.Consumer do
   defp changeset_attrs(payload, event_id) do
     %{
       id: event_id,
-      adp_id: Map.get(payload, "adp_id"),
-      source_id: Map.get(payload, "source_id"),
-      target_id: Map.get(payload, "target_id"),
+      adp_id: Event.get(payload, "adp_id"),
+      source_id: Event.get(payload, "source_id"),
+      target_id: Event.get(payload, "target_id"),
       # already an integer on the wire
-      type: Map.get(payload, "type"),
-      timestamp: parse_timestamp(Map.get(payload, "timestamp")),
-      user_id: Map.get(payload, "user_id"),
-      session_id: Map.get(payload, "session_id"),
+      type: Event.get(payload, "type"),
+      timestamp: parse_timestamp(Event.get(payload, "timestamp")),
+      user_id: Event.get(payload, "user_id"),
+      session_id: Event.get(payload, "session_id"),
       context: context(payload)
     }
   end

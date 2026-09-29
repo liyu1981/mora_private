@@ -20,51 +20,23 @@ defmodule Mora.Budget do
 
   import Ecto.Query
 
+  alias Mora.Budget.Money
   alias Mora.Repo
   alias Mora.Repo.AdBudgetDailyCap
   alias Mora.Repo.AdSpendDaily
   alias Mora.Repo.AdSpendLedger
   alias Mora.Repo.AdSpendReservation
 
-  @micros_per_unit 1_000_000
   @default_reservation_ttl_seconds 900
   @default_currency "USD"
 
   @type reservation_result :: {:ok, map()} | {:error, :insufficient_budget | :no_budget}
 
-  @doc "Converts a currency amount in the major unit into integer micros."
-  @spec to_micros(float() | integer()) :: integer()
-  def to_micros(amount) when is_integer(amount), do: amount * @micros_per_unit
-
-  def to_micros(amount) when is_float(amount) do
-    # round rather than truncate: truncating a 0.0000005 bid would zero it out
-    round(amount * @micros_per_unit)
-  end
-
-  def to_micros(_amount), do: 0
-
-  @doc """
-  Converts integer micros back to the major unit.
-
-  Accepts a `Decimal` as well, because `sum/1` over a `bigint` column comes back from
-  Postgres as one and silently coercing it to 0.0 would understate every spend.
-  """
-  @spec to_amount(integer() | Decimal.t() | float() | nil) :: float()
-  def to_amount(%Decimal{} = micros), do: Decimal.to_float(micros) / @micros_per_unit
-  def to_amount(micros) when is_integer(micros), do: micros / @micros_per_unit
-  def to_amount(micros) when is_float(micros), do: micros / @micros_per_unit
-  def to_amount(_micros), do: 0.0
-
-  @doc """
-  Coerces a summed micros value to an integer.
-
-  `sum/1` over a `bigint` comes back from Postgres as a `Decimal`, which cannot be cast
-  into an integer field, so every aggregate read goes through here.
-  """
-  @spec to_micros_int(integer() | Decimal.t() | nil) :: integer()
-  def to_micros_int(%Decimal{} = micros), do: Decimal.to_integer(micros)
-  def to_micros_int(micros) when is_integer(micros), do: micros
-  def to_micros_int(_micros), do: 0
+  # Money conversion lives in Mora.Budget.Money; these stay as the ledger's own
+  # vocabulary so the ledger reads as one thing.
+  defdelegate to_micros(amount), to: Money
+  defdelegate to_amount(micros), to: Money
+  defdelegate to_micros_int(micros), to: Money
 
   @doc "How long a reservation may be held before the sweeper returns it."
   def reservation_ttl_seconds do

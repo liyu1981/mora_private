@@ -11,6 +11,7 @@ defmodule Mora.Render do
   """
 
   alias Mora.ChRepo.SignalCxrType
+  alias Mora.Signal.Event
   alias Mora.Tracking
 
   @event_path "/api/event"
@@ -125,16 +126,19 @@ defmodule Mora.Render do
   """
   @spec track_url(String.t(), atom(), map(), String.t() | nil, map()) :: String.t()
   def track_url(track_id, type, context, base_url, identity \\ %{}) do
+    # built through Mora.Signal.Event so the field names match what the consumer reads
+    # and what Mora.Tracking signs
     params =
-      %{
-        "target_id" => track_id,
-        "type" => SignalCxrType.to_int(type),
-        "timestamp" => DateTime.truncate(DateTime.utc_now(), :second) |> DateTime.to_iso8601()
-      }
-      |> Map.merge(identity)
-      |> put_present("ad_ad_id", Map.get(context, :ad_ad_id))
-      |> put_present("user_id", Map.get(context, :user_id))
-      |> put_present("session_id", Map.get(context, :session_id))
+      Event.build(%{
+        adp_id: Map.get(identity, "adp_id"),
+        source_id: Map.get(identity, "source_id"),
+        ad_ad_id: Map.get(context, :ad_ad_id),
+        user_id: Map.get(context, :user_id),
+        session_id: Map.get(context, :session_id),
+        target_id: track_id,
+        type: SignalCxrType.to_int(type),
+        timestamp: DateTime.truncate(DateTime.utc_now(), :second) |> DateTime.to_iso8601()
+      })
 
     params = Map.put(params, "sig", Tracking.sign(params))
     query = URI.encode_query(params)
@@ -144,7 +148,4 @@ defmodule Mora.Render do
       base -> "#{String.trim_trailing(base, "/")}#{@event_path}?#{query}"
     end
   end
-
-  defp put_present(params, _key, value) when value in [nil, ""], do: params
-  defp put_present(params, key, value), do: Map.put(params, key, to_string(value))
 end

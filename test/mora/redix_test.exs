@@ -29,11 +29,5 @@ defmodule Mora.RedixTest do
     assert Redix.get_float("key4") == {:ok, 1.01}
 
     assert Redix.set("key5", true) == {:ok, "OK"}
-    assert Redix.get_boolean("key5") == {:ok, true}
-  end
-
-  test "set/get json" do
-    assert Redix.set_json("key6", %{a: 1, b: "hello"}) == {:ok, "OK"}
-    assert Redix.get_json("key6") == {:ok, %{"a" => 1, "b" => "hello"}}
   end
 end

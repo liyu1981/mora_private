@@ -16,6 +16,7 @@ defmodule MoraApi.Controllers.Event do
   use OpenApiSpex.ControllerSpecs
 
   alias Mora.ChRepo.SignalCxrType
+  alias Mora.Signal.Event
   alias Mora.Signal.Producer
   alias MoraApi.Common.ApiUtil
   alias MoraApi.Controllers.EventSchemas
@@ -133,25 +134,27 @@ defmodule MoraApi.Controllers.Event do
   defp stringify(_context), do: %{}
 
   # Validates the event before it is queued, so a malformed one is rejected at the
-  # edge rather than becoming a poison message the consumer has to skip.
+  # edge rather than becoming a poison message the consumer has to skip. The shape it
+  # builds is Mora.Signal.Event, the contract the consumer reads.
   defp build_event(params) do
     with {:ok, type} <- parse_type(params["type"]),
-         {:ok, timestamp} <- parse_timestamp(params["timestamp"]),
-         true <- present?(params["target_id"]) do
-      {:ok,
-       %{
-         "type" => type,
-         "target_id" => params["target_id"],
-         "timestamp" => timestamp,
-         "adp_id" => params["adp_id"],
-         "source_id" => params["source_id"],
-         "user_id" => params["user_id"],
-         "session_id" => params["session_id"],
-         "ad_ad_id" => ad_ad_id_from(params),
-         "ad_campaign_id" => ad_campaign_id_from(params),
-         "slot_id" => context_get(params, "slot_id"),
-         "request_id" => context_get(params, "request_id")
-       }}
+         {:ok, timestamp} <- parse_timestamp(params["timestamp"]) do
+      event =
+        Event.build(%{
+          type: type,
+          target_id: params["target_id"],
+          timestamp: timestamp,
+          adp_id: params["adp_id"],
+          source_id: params["source_id"],
+          user_id: params["user_id"],
+          session_id: params["session_id"],
+          ad_ad_id: ad_ad_id_from(params),
+          ad_campaign_id: ad_campaign_id_from(params),
+          slot_id: context_get(params, "slot_id"),
+          request_id: context_get(params, "request_id")
+        })
+
+      if Event.valid?(event), do: {:ok, event}, else: {:error, "invalid tracking event"}
     else
       _ -> {:error, "invalid tracking event"}
     end
@@ -179,9 +182,6 @@ defmodule MoraApi.Controllers.Event do
   end
 
   defp parse_timestamp(_value), do: {:error, "invalid timestamp"}
-
-  defp present?(value) when value in [nil, ""], do: false
-  defp present?(_value), do: true
 
   defp ad_ad_id_from(params), do: context_get(params, "ad_ad_id")
   defp ad_campaign_id_from(params), do: context_get(params, "ad_campaign_id")

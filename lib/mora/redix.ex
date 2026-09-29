@@ -91,45 +91,6 @@ defmodule Mora.Redix do
     end
   end
 
-  def get_boolean(key) do
-    case command(["GET", key]) do
-      {:ok, nil} -> {:error, "not found"}
-      {:ok, "true"} -> {:ok, true}
-      {:ok, "false"} -> {:ok, false}
-    end
-  end
-
-  def get_boolean!(key) do
-    case get_boolean(key) do
-      {:ok, value} ->
-        value
-
-      {:error, reason} ->
-        raise RedixKeyError, message: "Failed to get boolean value: #{reason}", key: key
-    end
-  end
-
-  def set_json(key, value) do
-    command(["SET", key, Jason.encode!(value)])
-  end
-
-  def get_json(key) do
-    case command(["GET", key]) do
-      {:ok, nil} -> {:error, "not found"}
-      {:ok, s} -> {:ok, Jason.decode!(s)}
-    end
-  end
-
-  def get_json!(key) do
-    case get_json(key) do
-      {:ok, value} ->
-        value
-
-      {:error, reason} ->
-        raise RedixKeyError, message: "Failed to get json value: #{reason}", key: key
-    end
-  end
-
   # Implementation
 
   def start_link(_args) do
