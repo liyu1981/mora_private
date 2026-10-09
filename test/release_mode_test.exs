@@ -72,6 +72,29 @@ defmodule Mora.ReleaseModeTest do
       assert Jason.decode!(conn.resp_body)["mode"] == "pixel"
     end
 
+    test "pixel refuses the ads manager" do
+      mode("pixel")
+
+      # the manager needs OpenSearch for the write-through re-index, which a pixel
+      # node does not run; a metrics read could work but the boundary is the role,
+      # not a per-endpoint capability check
+      conn = get(build_conn(), "/api/v1/campaigns")
+      assert conn.status == 404
+      assert Jason.decode!(conn.resp_body)["mode"] == "pixel"
+
+      conn = get(build_conn(), "/api/v1/metrics/summary")
+      assert conn.status == 404
+    end
+
+    test "a serving node offers the ads manager" do
+      mode("serving")
+
+      # unauthenticated, so refused by auth rather than by the scope plug — which
+      # is the point: the route exists on this node
+      assert get(build_conn(), "/api/v1/campaigns").status == 401
+      assert get(build_conn(), "/api/v1/metrics/summary").status == 401
+    end
+
     test "a combined node offers both routes" do
       mode("all")
 

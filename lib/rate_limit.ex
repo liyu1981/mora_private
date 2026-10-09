@@ -70,4 +70,24 @@ defmodule Mora.RateLimit do
     |> Application.get_env(__MODULE__, [])
     |> Keyword.get(:pixel_window_seconds, 1)
   end
+
+  @doc """
+  The ads-manager API's limit.
+
+  Low-volume and high-value: an operator's UI and scripts, not a traffic path.
+  Separate from the serve bucket so a manager script can never crowd out a
+  publisher's ad requests on a shared node — and vice versa.
+  """
+  def manage_limit do
+    :mora
+    |> Application.get_env(__MODULE__, [])
+    |> Keyword.get(:manage_limit, 300)
+  end
+
+  @doc "The manager window in seconds. A minute, not a second: these are human-paced."
+  def manage_window_seconds do
+    :mora
+    |> Application.get_env(__MODULE__, [])
+    |> Keyword.get(:manage_window_seconds, 60)
+  end
 end

@@ -1,0 +1,199 @@
+<div class="flex items-center justify-between">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">Dashboard</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Ledger-backed numbers for the last {@summary.window.from |> DateTime.to_date() |> Date.to_iso8601()} →
+      {@summary.window.to |> DateTime.to_date() |> Date.to_iso8601()}
+    </p>
+  </div>
+  <button
+    type="button"
+    phx-click="refresh"
+    class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+  >
+    Refresh
+  </button>
+</div>
+
+<div :if={@summary.freshness.under_reported} class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+  The spend rollup has not caught up with the ledger yet
+  (rollup through {@summary.freshness.rollup_through && Date.to_iso8601(@summary.freshness.rollup_through) || "—"});
+  totals may under-report until <code class="font-mono">mix mora.rebuild_rollup</code> or the
+  next ledger write lands.
+</div>
+
+<div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">Spend</p>
+    <p class="mt-1 text-2xl font-semibold text-zinc-900">
+      {money(@summary.spend_micros)} <span class="text-sm font-normal text-zinc-500">{@summary.currency}</span>
+    </p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">Impressions</p>
+    <p class="mt-1 text-2xl font-semibold text-zinc-900">{@summary.events.impressions}</p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">Clicks</p>
+    <p class="mt-1 text-2xl font-semibold text-zinc-900">{@summary.events.clicks}</p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">Actions</p>
+    <p class="mt-1 text-2xl font-semibold text-zinc-900">{@summary.events.actions}</p>
+  </div>
+</div>
+
+<div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">CTR</p>
+    <p class="mt-1 text-xl font-semibold text-zinc-900">{pct(@summary.rates.ctr)}</p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">CPC</p>
+    <p class="mt-1 text-xl font-semibold text-zinc-900">{rate(@summary.rates.cpc)}</p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">CPM</p>
+    <p class="mt-1 text-xl font-semibold text-zinc-900">{rate(@summary.rates.cpm)}</p>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <p class="text-sm text-zinc-500">CPA</p>
+    <p class="mt-1 text-xl font-semibold text-zinc-900">{rate(@summary.rates.cpa)}</p>
+  </div>
+</div>
+
+<div class="mt-6 rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+  <h2 class="text-sm font-semibold text-zinc-900">Budget today</h2>
+  <div class="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+    <div>
+      <span class="text-zinc-500">Cap</span>
+      <p class="font-semibold text-zinc-900">{money(@summary.budget_today.cap_micros)}</p>
+    </div>
+    <div>
+      <span class="text-zinc-500">Spent</span>
+      <p class="font-semibold text-zinc-900">{money(@summary.budget_today.spent_micros)}</p>
+    </div>
+    <div>
+      <span class="text-zinc-500">Held by reservations</span>
+      <p class="font-semibold text-zinc-900">{money(@summary.budget_today.reserved_micros)}</p>
+    </div>
+    <div>
+      <span class="text-zinc-500">Available</span>
+      <p class="font-semibold text-zinc-900">{money(@summary.budget_today.available_micros)}</p>
+    </div>
+    <div>
+      <span class="text-zinc-500">Utilization</span>
+      <p class="mt-1">
+        <.utilization_bar
+          spent_micros={@summary.budget_today.spent_micros}
+          cap_micros={@summary.budget_today.cap_micros}
+        />
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="mt-6 rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+  <div class="flex items-baseline justify-between">
+    <h2 class="text-sm font-semibold text-zinc-900">Delivery <span class="ml-2 text-xs font-normal text-amber-700">approximate</span></h2>
+    <span class="text-xs text-zinc-400">from the analytics copy, not the ledger</span>
+  </div>
+
+  <div :if={is_nil(@delivery)} class="mt-3 text-sm text-zinc-500">
+    Delivery counts are not available on this node — they need the pixel path's
+    ClickHouse (run this node as <code class="font-mono">MORA_RELEASE_MODE=all</code>).
+    The spend numbers above come from the ledger and are unaffected.
+  </div>
+
+  <div :if={@delivery}>
+    <p class="mt-1 text-xs text-zinc-400">
+      Events fired, which can differ from what was billed. Eventually consistent —
+      these numbers may lag by seconds.
+    </p>
+    <div class="mt-3 grid grid-cols-3 gap-4 text-sm">
+      <div>
+        <p class="text-zinc-500">Impressions fired</p>
+        <p class="mt-1 text-xl font-semibold text-zinc-900">{@delivery.events.impressions}</p>
+      </div>
+      <div>
+        <p class="text-zinc-500">Clicks fired</p>
+        <p class="mt-1 text-xl font-semibold text-zinc-900">{@delivery.events.clicks}</p>
+      </div>
+      <div>
+        <p class="text-zinc-500">Actions fired</p>
+        <p class="mt-1 text-xl font-semibold text-zinc-900">{@delivery.events.actions}</p>
+      </div>
+    </div>
+    <p :if={@delivery.truncated} class="mt-2 text-xs text-amber-700">
+      The window reached past the {DeliveryReport.retention_days()}-day retention, so the
+      oldest days are not represented.
+    </p>
+  </div>
+</div>
+
+<div class="mt-6 rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+  <h2 class="text-sm font-semibold text-zinc-900">Daily spend</h2>
+  <svg
+    :if={@max_daily_spend > 0}
+    viewBox="0 0 600 120"
+    class="mt-3 w-full"
+    role="img"
+    aria-label="daily spend"
+  >
+    <rect
+      :for={{row, index} <- Enum.with_index(@series)}
+      x={bar_x(index, length(@series))}
+      y={120 - bar_height(row.spend_micros, @max_daily_spend)}
+      width={bar_width(length(@series))}
+      height={bar_height(row.spend_micros, @max_daily_spend)}
+      class="fill-emerald-500"
+    >
+      <title>
+        {Date.to_iso8601(row.day)}: {money(row.spend_micros)} {@summary.currency}
+      </title>
+    </rect>
+  </svg>
+  <p :if={@max_daily_spend == 0} class="mt-3 text-sm text-zinc-500">
+    No spend in this window.
+  </p>
+  <p :if={@max_daily_spend > 0} class="mt-2 text-xs text-zinc-400">
+    {@series |> List.first() |> Map.get(:day) |> Date.to_iso8601()} →
+    {@series |> List.last() |> Map.get(:day) |> Date.to_iso8601()}
+  </p>
+</div>
+
+<div class="mt-6 rounded-lg bg-white shadow ring-1 ring-zinc-200">
+  <h2 class="px-4 pt-4 text-sm font-semibold text-zinc-900">Campaigns by spend</h2>
+  <table class="mt-2 w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-4 py-2 font-medium">Campaign</th>
+        <th class="px-4 py-2 font-medium">Spend</th>
+        <th class="px-4 py-2 font-medium">Impr.</th>
+        <th class="px-4 py-2 font-medium">Clicks</th>
+        <th class="px-4 py-2 font-medium">CTR</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={row <- @campaigns} class="hover:bg-zinc-50">
+        <td class="px-4 py-2">
+          <a
+            href={"/manager/campaigns/#{row.id}"}
+            class="font-medium text-zinc-900 hover:underline"
+          >
+            {row.name || row.id}
+          </a>
+        </td>
+        <td class="px-4 py-2 text-zinc-700">{money(row.spend_micros)}</td>
+        <td class="px-4 py-2 text-zinc-700">{row.events.impressions}</td>
+        <td class="px-4 py-2 text-zinc-700">{row.events.clicks}</td>
+        <td class="px-4 py-2 text-zinc-700">{pct(row.rates.ctr)}</td>
+      </tr>
+      <tr :if={@campaigns == []}>
+        <td colspan="5" class="px-4 py-4 text-center text-zinc-500">
+          No campaigns have spent in this window.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

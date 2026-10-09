@@ -1,0 +1,116 @@
+<div class="rounded-lg bg-white p-6 shadow ring-1 ring-zinc-200">
+  <.form
+    for={%{}}
+    as={:campaign}
+    id="campaign-form"
+    phx-submit="save"
+    class="space-y-5"
+  >
+    <div>
+      <label for="campaign_name" class="block text-sm font-medium text-zinc-700">Name</label>
+      <input
+        type="text"
+        name="campaign[name]"
+        id="campaign_name"
+        value={@form["name"]}
+        required
+        class={[
+          "mt-1 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm",
+          @errors["name"] && "border-rose-400",
+          !@errors["name"] && "border-zinc-300"
+        ]}
+      />
+      <p :if={@errors["name"]} class="mt-1 text-xs text-rose-600">{@errors["name"]}</p>
+    </div>
+
+    <div>
+      <label for="campaign_ad_account_id" class="block text-sm font-medium text-zinc-700">
+        Account
+      </label>
+      <select
+        name="campaign[ad_account_id]"
+        id="campaign_ad_account_id"
+        required
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      >
+        <option value="">Choose an account…</option>
+        <option
+          :for={account <- @accounts}
+          value={account.ad_account_id}
+          selected={account.ad_account_id == @form["ad_account_id"]}
+        >
+          {account.name} ({account.ad_account_id})
+        </option>
+      </select>
+      <p :if={@errors["ad_account_id"]} class="mt-1 text-xs text-rose-600">
+        {@errors["ad_account_id"]}
+      </p>
+    </div>
+
+    <div>
+      <label for="campaign_objective" class="block text-sm font-medium text-zinc-700">
+        Objective
+      </label>
+      <select
+        name="campaign[objective]"
+        id="campaign_objective"
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      >
+        <option value="reach" selected={@form["objective"] == "reach"}>reach</option>
+        <option value="conversion" selected={@form["objective"] == "conversion"}>conversion</option>
+      </select>
+      <p :if={@errors["objective"]} class="mt-1 text-xs text-rose-600">{@errors["objective"]}</p>
+    </div>
+
+    <div>
+      <label for="campaign_placement" class="block text-sm font-medium text-zinc-700">
+        Placement <span class="text-zinc-400">(JSON: at least one slot)</span>
+      </label>
+      <textarea
+        name="campaign[placement]"
+        id="campaign_placement"
+        rows="3"
+        class={[
+          "mt-1 block w-full rounded-lg font-mono text-xs text-zinc-900 focus:ring-0",
+          @errors["placement"] && "border-rose-400",
+          !@errors["placement"] && "border-zinc-300"
+        ]}
+      >{@form["placement"]}</textarea>
+      <p :if={@errors["placement"]} class="mt-1 text-xs text-rose-600">{@errors["placement"]}</p>
+    </div>
+
+    <div>
+      <label for="campaign_audience_target" class="block text-sm font-medium text-zinc-700">
+        Audience target <span class="text-zinc-400">(JSON expression; {} = everyone)</span>
+      </label>
+      <textarea
+        name="campaign[audience_target]"
+        id="campaign_audience_target"
+        rows="4"
+        class={[
+          "mt-1 block w-full rounded-lg font-mono text-xs text-zinc-900 focus:ring-0",
+          @errors["audience_target"] && "border-rose-400",
+          !@errors["audience_target"] && "border-zinc-300"
+        ]}
+      >{@form["audience_target"]}</textarea>
+      <p :if={@errors["audience_target"]} class="mt-1 text-xs text-rose-600">
+        {@errors["audience_target"]}
+      </p>
+    </div>
+
+    <div class="flex gap-3">
+      <button
+        type="submit"
+        class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+      >
+        Save
+      </button>
+      <a
+        href="/manager/campaigns"
+        class="rounded-lg bg-zinc-100 py-2 px-3 text-sm font-semibold leading-6 text-zinc-700 hover:bg-zinc-200"
+      >
+        Cancel
+      </a>
+    </div>
+  </.form>
+</div>

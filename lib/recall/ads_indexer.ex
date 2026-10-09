@@ -47,6 +47,37 @@ defmodule Mora.Recall.AdsIndexer do
     end)
   end
 
+  @doc """
+  Re-projects specific ads into the index, scoped to a publisher.
+
+  This is the write-through path the management API uses: a pause, a targeting
+  change or a new creative only takes effect at serve time once the document in
+  OpenSearch says so, so a mutation that changes what recall sees re-projects the
+  affected ads in the same transaction as the database write.
+
+  The publisher filter is not cosmetic: `ad_ad_id` is a nanoid, so ids alone would
+  let a caller who learned another tenant's ad id project into that tenant's index
+  documents.
+  """
+  @spec reindex_ads(String.t(), [String.t()]) :: {:ok, non_neg_integer()} | {:error, term()}
+  def reindex_ads(adp_id, ad_ids) when is_binary(adp_id) and is_list(ad_ids) do
+    docs =
+      from(ad in AdAd,
+        left_join: c in AdCampaign,
+        on: c.ad_campaign_id == ad.cid,
+        left_join: cr in AdCreative,
+        on: cr.ad_creative_id == ad.creative_id,
+        where: ad.adp_id == ^adp_id and ad.ad_ad_id in ^ad_ids,
+        select: {ad, c, cr}
+      )
+      |> Repo.all()
+      |> Enum.map(fn {ad, campaign, creative} ->
+        AdsProjector.to_document(ad, campaign, creative)
+      end)
+
+    index_documents(docs)
+  end
+
   # The publisher filter is applied conditionally: `or is_nil(^x) or col == ^x` is
   # unsafe in Ecto, so the clause is only added when there is a filter to add.
   defp ads_query(adp_id) do

@@ -1,6 +1,7 @@
 defmodule MoraApi.ApiSpec do
   alias MoraApi.Controllers.AdServeSchemas
   alias MoraApi.Controllers.EventSchemas
+  alias MoraApi.Controllers.ManagerSchemas
   alias OpenApiSpex.{Components, Info, OpenApi, Paths, SecurityScheme, Server}
 
   def spec do
@@ -20,6 +21,7 @@ defmodule MoraApi.ApiSpec do
           |> Map.merge(MoraApi.Schemas.all_components())
           |> Map.merge(EventSchemas.all_components())
           |> Map.merge(AdServeSchemas.all_components())
+          |> Map.merge(ManagerSchemas.all_components())
       },
       security: [%{"authorization" => []}]
     }

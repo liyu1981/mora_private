@@ -56,3 +56,12 @@ config :phoenix, :plug_init_mode, :runtime
 # Enable helpful, but potentially expensive runtime checks
 config :phoenix_live_view,
   enable_expensive_runtime_checks: true
+
+# The ads manager writes through to the recall index in the same transaction as the
+# database write. The test double stands in for OpenSearch; individual tests switch
+# it to :record or :fail (see Mora.TestIndexer).
+config :mora, :ads_indexer, Mora.TestIndexer
+
+# The ads-manager UI's login password in tests; the LiveView tests log in through
+# the real controller rather than stubbing the session.
+config :mora, :manager_password, "test-password"

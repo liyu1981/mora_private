@@ -87,7 +87,7 @@ defmodule Mora.Signal.Feedback do
         FROM signal_cxr
         WHERE adp_id = {p1:String}
         """,
-        ["String", adp_id]
+        %{p1: adp_id}
       ).rows
 
     case rows do
@@ -110,7 +110,7 @@ defmodule Mora.Signal.Feedback do
         FROM signal_cxr
         WHERE adp_id = {p1:String} AND context['ad_ad_id'] = {p2:String}
         """,
-        ["String", adp_id, "String", ad_ad_id]
+        %{p1: adp_id, p2: ad_ad_id}
       ).rows
 
     case rows do
@@ -136,7 +136,7 @@ defmodule Mora.Signal.Feedback do
       WHERE adp_id = {p1:String} AND context['ad_ad_id'] != ''
       GROUP BY ad_ad_id
       """,
-      ["String", adp_id]
+      %{p1: adp_id}
     ).rows
     |> Enum.map(fn [ad_ad_id, impressions, clicks, actions] ->
       {:ok, ctr, cvr} =

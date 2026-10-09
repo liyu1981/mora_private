@@ -7,6 +7,7 @@ Internal engineering docs for the Mora ad server.
 | [architecture.md](architecture.md) | What the system is, how the ad-serving pipeline is wired, data stores, API surface |
 | [audit.md](audit.md) | Gap analysis — what's missing or broken, with file references |
 | [roadmap.md](roadmap.md) | Phased plan to a usable, production-ready ad server |
+| [ads-manager-plan.md](ads-manager-plan.md) | Proposed ads manager: campaign management API + metrics (Phase 6 candidate) |
 
 ## Settled architecture decisions
 
@@ -35,7 +36,7 @@ mix mora.bootstrap              # seed the Redis context recall/auction require
 mix mora.index_ads              # project the ads into the OpenSearch index
 mix phx.server
 
-curl -X POST localhost:4000/api/ad_serve \
+curl -X POST localhost:8400/api/ad_serve \
   -H "authorization: Bearer $(mix run -e 'IO.puts MoraApi.Common.ApiToken.build_dev_token(%{adp_id: "adp_dev", source_id: "local"})')" \
   -H 'content-type: application/json' \
   -d '{"objective":"reach","recall":{"type":"keyword","expr":"iphone"},"slots":["slot1"],"user_id":"user_male_20"}'
@@ -101,10 +102,9 @@ Every credential is read from the environment in production; see
 # bring up dependencies
 docker compose up -d
 
-# create/seed schema
+# create/seed schema (both databases: postgres + clickhouse)
 mix setup
-mix ecto.create && mix ecto.migrate          # postgres
-mix ch.create && mix ch.migrate             # clickhouse
+mix ecto.create && mix ecto.migrate          # both repos; or -r Mora.ChRepo for one
 
 # dev data and the two things the serving path reads but does not produce
 mix run priv/repo/seeds.exs
@@ -112,7 +112,9 @@ mix mora.bootstrap                           # redis runtime context
 mix mora.index_ads                           # project ads into the ads index
 ```
 
-Swagger UI is served at `/swaggerui` once `mix phx.server` is running.
+The dev server binds `0.0.0.0:8400`, so it is reachable from other machines on the
+network. Note that also exposes `/swaggerui` and `/dev/dashboard`, neither of which is
+authenticated — dev only.
 
 > Note: the commands above reflect the **current** single-app layout. After
 > [Phase 3](roadmap.md#phase-3-split-the-pixel-path) this becomes an umbrella

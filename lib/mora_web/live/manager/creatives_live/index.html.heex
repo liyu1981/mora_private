@@ -1,0 +1,68 @@
+<h1 class="text-xl font-semibold text-zinc-900">Creatives</h1>
+<p class="mt-1 text-sm text-zinc-500">
+  Creative specs are edited through the API (<code class="font-mono">POST /api/v1/creatives</code>).
+</p>
+
+<div class="mt-4 rounded-lg bg-white shadow ring-1 ring-zinc-200">
+  <table class="w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-4 py-2 font-medium">Creative</th>
+        <th class="px-4 py-2 font-medium">Status</th>
+        <th class="px-4 py-2 font-medium">Keywords</th>
+        <th class="px-4 py-2 font-medium text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={creative <- @creatives} class="hover:bg-zinc-50">
+        <td class="px-4 py-2">
+          <p class="font-medium text-zinc-900">{creative.name}</p>
+          <p class="text-xs text-zinc-400">{creative.ad_creative_id}</p>
+        </td>
+        <td class="px-4 py-2"><.status_badge status={to_string(creative.status)} /></td>
+        <td class="px-4 py-2 text-zinc-700">
+          {creative.creative_spec |> Map.get("keywords", []) |> Enum.join(", ")}
+        </td>
+        <td class="px-4 py-2 text-right">
+          <div class="flex justify-end gap-1">
+            <button
+              :if={to_string(creative.status) != "inactive"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={creative.ad_creative_id}
+              phx-value-verb="pause"
+              class="rounded px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
+            >
+              Pause
+            </button>
+            <button
+              :if={to_string(creative.status) == "inactive"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={creative.ad_creative_id}
+              phx-value-verb="resume"
+              class="rounded px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+            >
+              Resume
+            </button>
+            <button
+              :if={to_string(creative.status) != "archived"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={creative.ad_creative_id}
+              phx-value-verb="archive"
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100"
+            >
+              Archive
+            </button>
+          </div>
+        </td>
+      </tr>
+      <tr :if={@creatives == []}>
+        <td colspan="4" class="px-4 py-4 text-center text-zinc-500">
+          No creatives yet.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -72,6 +72,7 @@ Avoid messages like `update code`, `fixes`, `wip`, or `stuff`.
 | [docs/architecture.md](docs/architecture.md) | How the system is put together |
 | [docs/audit.md](docs/audit.md) | Gap analysis, with a Progress table |
 | [docs/roadmap.md](docs/roadmap.md) | Phased plan; Phase 0 is complete |
+| [docs/ads-manager-plan.md](docs/ads-manager-plan.md) | Proposed plan: campaign management API + metrics (Phase 6 candidate) |
 
 Read `docs/roadmap.md` before starting work on anything not already done — it records
 why the remaining phases are ordered the way they are.

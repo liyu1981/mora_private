@@ -35,6 +35,35 @@ defmodule MoraWeb.Router do
     get "/swaggerui", OpenApiSpex.Plug.SwaggerUI, @swagger_ui_config
   end
 
+  # The ads-manager UI. Session auth rather than the API's bearer tokens: a browser
+  # holds a cookie, and a LiveView cannot write the session after mount, so login is
+  # a controller. The tenant is chosen at login and lives in the session — the
+  # LiveViews read it from there and never from a URL or form parameter.
+  scope "/manager", MoraWeb.Manager do
+    pipe_through :browser
+
+    get "/login", SessionController, :new
+    post "/login", SessionController, :create
+    delete "/logout", SessionController, :delete
+  end
+
+  scope "/manager", MoraWeb.Manager do
+    pipe_through :browser
+
+    live_session :manager,
+      root_layout: {MoraWeb.Layouts, :root},
+      layout: {MoraWeb.Layouts, :manager},
+      on_mount: [{MoraWeb.Manager.AuthHook, :ensure_authenticated}] do
+      live "/", DashboardLive, :index
+      live "/campaigns", CampaignsLive, :index
+      live "/campaigns/new", CampaignLive, :new
+      live "/campaigns/:id", CampaignLive, :show
+      live "/campaigns/:id/edit", CampaignLive, :edit
+      live "/creatives", CreativesLive, :index
+      live "/accounts", AccountsLive, :index
+    end
+  end
+
   # Other scopes may use custom stacks.
   # scope "/api" do
   #   pipe_through(:api)

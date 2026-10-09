@@ -10,11 +10,14 @@ defmodule MoraApi.Plugs.Auth do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token] ->
         case ApiToken.validate_token(token) do
-          {:ok, %{"adp_id" => adp_id, "source_id" => source_id}} ->
+          {:ok, %{"adp_id" => adp_id, "source_id" => source_id} = claims} ->
             conn
             |> assign(:bearer_token, token)
             |> assign(:mora_adp_id, adp_id)
             |> assign(:mora_source_id, source_id)
+            # the scope claim gates the manager routes; a token without one is
+            # serve-only (see MoraApi.Common.ApiToken.granted_scopes/1)
+            |> assign(:mora_scopes, ApiToken.granted_scopes(claims))
 
           {:error, reason} ->
             conn

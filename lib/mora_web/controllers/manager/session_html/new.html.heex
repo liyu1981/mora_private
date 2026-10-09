@@ -1,0 +1,48 @@
+<div class="mx-auto w-full max-w-sm rounded-lg bg-white p-8 shadow ring-1 ring-zinc-200">
+  <h1 class="text-lg font-semibold text-zinc-900">Mora ads manager</h1>
+  <p class="mt-1 text-sm text-zinc-500">
+    Sign in with the operator password and the publisher id to manage.
+  </p>
+
+  <p :if={@error} class="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-900">
+    {@error}
+  </p>
+
+  <.form for={%{}} as={:session} action={~p"/manager/login"} class="mt-6 space-y-4">
+    <div>
+      <label for="session_adp_id" class="block text-sm font-medium text-zinc-700">
+        Publisher id
+      </label>
+      <input
+        type="text"
+        name="adp_id"
+        id="session_adp_id"
+        value={@default_adp_id}
+        required
+        autocomplete="off"
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:border-zinc-400 focus:ring-0 sm:text-sm"
+      />
+    </div>
+
+    <div>
+      <label for="session_password" class="block text-sm font-medium text-zinc-700">
+        Password
+      </label>
+      <input
+        type="password"
+        name="password"
+        id="session_password"
+        required
+        autocomplete="current-password"
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:border-zinc-400 focus:ring-0 sm:text-sm"
+      />
+    </div>
+
+    <button
+      type="submit"
+      class="w-full rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+    >
+      Sign in
+    </button>
+  </.form>
+</div>

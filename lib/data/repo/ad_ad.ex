@@ -29,7 +29,9 @@ defmodule Mora.Repo.AdAd do
       type: :string,
       foreign_key: :creative_id
 
-    timestamps()
+    # microsecond precision: the ads manager does optimistic concurrency on
+    # updated_at, which second precision cannot distinguish within one write burst
+    timestamps(type: :naive_datetime_usec)
   end
 
   def changeset(ad_ad, attrs) do

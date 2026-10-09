@@ -75,6 +75,11 @@ if config_env() == :prod do
          :release_mode,
          System.get_env("MORA_RELEASE_MODE", "all")
 
+  # The ads-manager UI (/manager) operator password. Unset disables the login form
+  # rather than defaulting to a known password; the API's bearer tokens are the
+  # production interface, the UI is an operator convenience.
+  config :mora, :manager_password, System.get_env("MORA_MANAGER_PASSWORD")
+
   # Refuse any token that is not a production token. On by default: a development or
   # test token that leaks into a deployment is a credential with no rotation story.
   config :mora,
@@ -91,7 +96,10 @@ if config_env() == :prod do
     serve_window_seconds: String.to_integer(System.get_env("SERVE_RATE_WINDOW", "1")),
     # a page fires several pixels, so the pixel ceiling is much higher
     pixel_limit: String.to_integer(System.get_env("PIXEL_RATE_LIMIT", "10000")),
-    pixel_window_seconds: String.to_integer(System.get_env("PIXEL_RATE_WINDOW", "1"))
+    pixel_window_seconds: String.to_integer(System.get_env("PIXEL_RATE_WINDOW", "1")),
+    # the manager API is human-paced, so a per-minute window and a much lower cap
+    manage_limit: String.to_integer(System.get_env("MANAGE_RATE_LIMIT", "300")),
+    manage_window_seconds: String.to_integer(System.get_env("MANAGE_RATE_WINDOW", "60"))
 end
 
 # ## Using releases

@@ -91,3 +91,8 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+# The ads-manager UI (/manager) logs in with this password plus a publisher id.
+# Dev convenience only; production reads MORA_MANAGER_PASSWORD (nil disables login).
+config :mora, :manager_password, "dev"
+config :mora, :manager_default_adp_id, "adp_dev"

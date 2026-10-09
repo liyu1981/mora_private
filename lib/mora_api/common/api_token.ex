@@ -12,6 +12,11 @@ defmodule MoraApi.Common.ApiToken do
     * an embedded `adp_id`, so a token can only ever act for one publisher
     * the vault key itself, which can be rotated to invalidate everything at once
 
+  Tokens carry a `scope` claim — `serve`, `manage`, or `admin` — so a leaked
+  serving token cannot raise a budget cap through the ads manager. A token minted
+  before scopes existed has none and is treated as `serve`: the least privilege
+  the claim can express, which keeps old tokens working but unable to manage.
+
   Tokens minted with `build_dev_token/1` or `build_test_token/1` are marked with a
   non-production `type` and are refused when `REQUIRE_PRODUCTION_TOKENS` is set, so a
   development token cannot be replayed against a production deployment.
@@ -22,6 +27,32 @@ defmodule MoraApi.Common.ApiToken do
   @default_ttl_days 90
   # a token without an exp is treated as expired rather than as never-expiring
   @max_ttl_days 365
+
+  @scopes ~w(serve manage admin)
+  # dev/test tokens default to admin so a local credential can drive the whole API;
+  # production tokens default to serve, so the manager needs a deliberate choice
+  @default_dev_scope "admin"
+  @default_production_scope "serve"
+
+  @doc "The scopes a token may carry."
+  def scopes, do: @scopes
+
+  @doc """
+  The scopes a claims map grants.
+
+  A token without a scope claim — one minted before scopes existed — is `serve`,
+  never `manage`: the absent claim means least privilege, not legacy privilege.
+  """
+  @spec granted_scopes(map()) :: [String.t()]
+  def granted_scopes(%{"scope" => scope}) when is_binary(scope), do: [scope]
+  def granted_scopes(%{"scope" => scope}) when is_list(scope), do: scope
+  def granted_scopes(_claims), do: [@default_production_scope]
+
+  @doc "Whether a claims map includes `scope`. `admin` implies every scope."
+  @spec has_scope?(map(), String.t()) :: boolean()
+  def has_scope?(claims, scope) do
+    scope in granted_scopes(claims) or "admin" in granted_scopes(claims)
+  end
 
   @doc """
   Validates a bearer token.
@@ -35,7 +66,8 @@ defmodule MoraApi.Common.ApiToken do
     with {:ok, bin} <- decode(token),
          {:ok, claims} <- decode_claims(bin),
          :ok <- verify_not_expired(claims),
-         :ok <- verify_type_allowed(claims) do
+         :ok <- verify_type_allowed(claims),
+         :ok <- verify_scope(claims) do
       {:ok, claims}
     else
       {:error, reason} -> {:error, reason}
@@ -57,6 +89,7 @@ defmodule MoraApi.Common.ApiToken do
   def build_dev_token(opts) do
     opts
     |> Map.put(:type, "dev")
+    |> Map.put_new(:scope, @default_dev_scope)
     |> put_expiry(1)
     |> then(&build_token/1)
   end
@@ -70,6 +103,7 @@ defmodule MoraApi.Common.ApiToken do
   def build_test_token(opts) do
     opts
     |> Map.put(:type, "test")
+    |> Map.put_new(:scope, @default_dev_scope)
     |> put_expiry(1)
     |> then(&build_token/1)
   end
@@ -85,6 +119,9 @@ defmodule MoraApi.Common.ApiToken do
     build_token(
       opts
       |> Map.put(:type, "production")
+      # a production token is a serving token unless the issuer says otherwise;
+      # manage/admin must be minted deliberately
+      |> Map.put_new(:scope, @default_production_scope)
       |> put_expiry(ttl_days || @default_ttl_days)
     )
   end
@@ -93,11 +130,34 @@ defmodule MoraApi.Common.ApiToken do
   @spec build_token(map()) :: String.t()
   def build_token(opts) do
     opts
+    |> validate_scope!()
     |> CBOR.encode()
     |> :zlib.gzip()
     |> Mora.Vault.encrypt!()
     |> Base.url_encode64(padding: false)
   end
+
+  # A typo in a scope must fail at mint time, not become a token that silently
+  # carries a scope nobody intended — and cannot be distinguished from a real one.
+  defp validate_scope!(%{scope: scope} = opts) when is_binary(scope) do
+    if scope in @scopes do
+      opts
+    else
+      raise ArgumentError,
+            "unknown scope #{inspect(scope)}; expected one of #{inspect(@scopes)}"
+    end
+  end
+
+  defp validate_scope!(opts), do: opts
+
+  # A scope claim that is not one of the known values invalidates the whole token:
+  # a token claiming "superuser" must not be treated as serving-only, it must not
+  # work at all.
+  defp verify_scope(%{"scope" => scope}) when is_binary(scope) do
+    if scope in @scopes, do: :ok, else: {:error, "token has an unknown scope"}
+  end
+
+  defp verify_scope(_claims), do: :ok
 
   defp decode(token) do
     bin =

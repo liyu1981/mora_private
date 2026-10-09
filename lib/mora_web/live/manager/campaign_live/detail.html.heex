@@ -1,0 +1,162 @@
+<div class="flex items-start justify-between">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">{@campaign.name}</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      {@campaign.ad_campaign_id} · {@campaign.objective} ·
+      slots: {slot_list(@campaign) || "—"}
+    </p>
+    <p class="mt-2"><.status_badge status={to_string(@campaign.status)} /></p>
+  </div>
+  <div class="flex gap-2">
+    <button
+      :if={to_string(@campaign.status) != "inactive"}
+      type="button"
+      phx-click="set_status"
+      phx-value-id={@campaign.ad_campaign_id}
+      phx-value-verb="pause"
+      class="rounded-lg bg-amber-50 py-2 px-3 text-sm font-semibold leading-6 text-amber-900 ring-1 ring-amber-500 hover:bg-amber-100"
+    >
+      Pause
+    </button>
+    <button
+      :if={to_string(@campaign.status) == "inactive"}
+      type="button"
+      phx-click="set_status"
+      phx-value-id={@campaign.ad_campaign_id}
+      phx-value-verb="resume"
+      class="rounded-lg bg-emerald-50 py-2 px-3 text-sm font-semibold leading-6 text-emerald-900 ring-1 ring-emerald-500 hover:bg-emerald-100"
+    >
+      Resume
+    </button>
+    <button
+      :if={to_string(@campaign.status) != "archived"}
+      type="button"
+      phx-click="set_status"
+      phx-value-id={@campaign.ad_campaign_id}
+      phx-value-verb="archive"
+      class="rounded-lg bg-zinc-100 py-2 px-3 text-sm font-semibold leading-6 text-zinc-700 hover:bg-zinc-200"
+    >
+      Archive
+    </button>
+    <a
+      href={"/manager/campaigns/#{@campaign.ad_campaign_id}/edit"}
+      class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+    >
+      Edit
+    </a>
+  </div>
+</div>
+
+<div class="mt-6 rounded-lg bg-white shadow ring-1 ring-zinc-200">
+  <div class="flex items-center justify-between px-4 pt-4">
+    <h2 class="text-sm font-semibold text-zinc-900">Ads</h2>
+    <span class="text-xs text-zinc-400">
+      Create ads through the API (<code class="font-mono">POST /api/v1/ads</code>) or edit existing ones below
+    </span>
+  </div>
+  <table class="mt-2 w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-4 py-2 font-medium">Ad</th>
+        <th class="px-4 py-2 font-medium">Status</th>
+        <th class="px-4 py-2 font-medium">Bid</th>
+        <th class="px-4 py-2 font-medium">Daily budget</th>
+        <th class="px-4 py-2 font-medium text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={ad <- @ads} class="hover:bg-zinc-50">
+        <td class="px-4 py-2">
+          <p class="font-medium text-zinc-900">{ad.ad_ad_id}</p>
+          <p class="text-xs text-zinc-400">
+            {ad.cost_model |> to_string() |> String.upcase()} · creative: {ad.creative_id || "—"}
+          </p>
+        </td>
+        <td class="px-4 py-2"><.status_badge status={to_string(ad.status)} /></td>
+        <td class="px-4 py-2 text-zinc-700">
+          {bid_display(ad)}
+        </td>
+        <td class="px-4 py-2">
+          <div class="flex items-center gap-2">
+            <form
+              phx-submit="set_budget"
+              phx-value-ad-id={ad.ad_ad_id}
+              class="flex items-center gap-2"
+            >
+              <input
+                type="number"
+                name="cap_amount"
+                min="0"
+                step="0.01"
+                value={budget_value(@ad_budgets[ad.ad_ad_id])}
+                class="w-24 rounded-lg border-zinc-300 text-sm text-zinc-900 focus:ring-0"
+              />
+              <button
+                type="submit"
+                class="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+              >
+                Set cap
+              </button>
+            </form>
+            <div :if={@ad_budgets[ad.ad_ad_id] && @ad_budgets[ad.ad_ad_id].controlled?}>
+              <.utilization_bar
+                spent_micros={@ad_budgets[ad.ad_ad_id].spent_micros}
+                cap_micros={@ad_budgets[ad.ad_ad_id].cap_micros}
+              />
+            </div>
+          </div>
+        </td>
+        <td class="px-4 py-2 text-right">
+          <div class="flex justify-end gap-1">
+            <button
+              :if={to_string(ad.status) != "inactive"}
+              type="button"
+              phx-click="set_ad_status"
+              phx-value-id={ad.ad_ad_id}
+              phx-value-verb="pause"
+              class="rounded px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
+            >
+              Pause
+            </button>
+            <button
+              :if={to_string(ad.status) == "inactive"}
+              type="button"
+              phx-click="set_ad_status"
+              phx-value-id={ad.ad_ad_id}
+              phx-value-verb="resume"
+              class="rounded px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+            >
+              Resume
+            </button>
+            <button
+              :if={to_string(ad.status) != "archived"}
+              type="button"
+              phx-click="set_ad_status"
+              phx-value-id={ad.ad_ad_id}
+              phx-value-verb="archive"
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100"
+            >
+              Archive
+            </button>
+          </div>
+        </td>
+      </tr>
+      <tr :if={@ads == []}>
+        <td colspan="5" class="px-4 py-4 text-center text-zinc-500">
+          No ads in this campaign yet.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <h2 class="text-sm font-semibold text-zinc-900">Audience target</h2>
+    <pre class="mt-2 overflow-x-auto rounded bg-zinc-50 p-3 font-mono text-xs text-zinc-700">{Jason.encode!(@campaign.audience_target || %{}, pretty: true)}</pre>
+  </div>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <h2 class="text-sm font-semibold text-zinc-900">Placement</h2>
+    <pre class="mt-2 overflow-x-auto rounded bg-zinc-50 p-3 font-mono text-xs text-zinc-700">{Jason.encode!(@campaign.placement || %{}, pretty: true)}</pre>
+  </div>
+</div>

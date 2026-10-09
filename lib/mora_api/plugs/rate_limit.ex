@@ -34,13 +34,18 @@ defmodule MoraApi.Plugs.RateLimit do
     end
   end
 
-  # /api/event gets the generous pixel limit; everything else gets the serve limit.
+  # /api/event gets the generous pixel limit; /api/v1/ gets the manager bucket;
+  # everything else gets the serve limit.
   defp resolve_limits(%{request_path: "/api/event"}, opts) do
     {Keyword.get(opts, :limit) || RateLimit.pixel_limit(), RateLimit.pixel_window_seconds()}
   end
 
-  defp resolve_limits(_conn, opts) do
-    {Keyword.get(opts, :limit) || RateLimit.serve_limit(), RateLimit.serve_window_seconds()}
+  defp resolve_limits(%{request_path: path}, opts) do
+    if String.starts_with?(path, "/api/v1/") do
+      {Keyword.get(opts, :limit) || RateLimit.manage_limit(), RateLimit.manage_window_seconds()}
+    else
+      {Keyword.get(opts, :limit) || RateLimit.serve_limit(), RateLimit.serve_window_seconds()}
+    end
   end
 
   defp rate_limit_key(conn) do

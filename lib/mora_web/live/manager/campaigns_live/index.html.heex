@@ -1,0 +1,113 @@
+<div class="flex items-center justify-between">
+  <h1 class="text-xl font-semibold text-zinc-900">Campaigns</h1>
+  <a
+    href="/manager/campaigns/new"
+    class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+  >
+    New campaign
+  </a>
+</div>
+
+<div class="mt-4 flex gap-2 text-sm">
+  <.link
+    patch={"/manager/campaigns"}
+    class={["rounded px-2 py-1", is_nil(@status) && "bg-zinc-900 text-white", !is_nil(@status) && "text-zinc-600 hover:bg-zinc-100"]}
+  >
+    All
+  </.link>
+  <.link
+    patch={"/manager/campaigns?status=active"}
+    class={["rounded px-2 py-1", @status == "active" && "bg-zinc-900 text-white", @status != "active" && "text-zinc-600 hover:bg-zinc-100"]}
+  >
+    Active
+  </.link>
+  <.link
+    patch={"/manager/campaigns?status=inactive"}
+    class={["rounded px-2 py-1", @status == "inactive" && "bg-zinc-900 text-white", @status != "inactive" && "text-zinc-600 hover:bg-zinc-100"]}
+  >
+    Paused
+  </.link>
+  <.link
+    patch={"/manager/campaigns?status=archived"}
+    class={["rounded px-2 py-1", @status == "archived" && "bg-zinc-900 text-white", @status != "archived" && "text-zinc-600 hover:bg-zinc-100"]}
+  >
+    Archived
+  </.link>
+</div>
+
+<div class="mt-4 rounded-lg bg-white shadow ring-1 ring-zinc-200">
+  <table class="w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-4 py-2 font-medium">Campaign</th>
+        <th class="px-4 py-2 font-medium">Status</th>
+        <th class="px-4 py-2 font-medium">Objective</th>
+        <th class="px-4 py-2 font-medium">Slots</th>
+        <th class="px-4 py-2 font-medium text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={campaign <- @campaigns} class="hover:bg-zinc-50">
+        <td class="px-4 py-2">
+          <a
+            href={"/manager/campaigns/#{campaign.ad_campaign_id}"}
+            class="font-medium text-zinc-900 hover:underline"
+          >
+            {campaign.name}
+          </a>
+          <p class="text-xs text-zinc-400">{campaign.ad_campaign_id}</p>
+        </td>
+        <td class="px-4 py-2"><.status_badge status={to_string(campaign.status)} /></td>
+        <td class="px-4 py-2 text-zinc-700">{campaign.objective}</td>
+        <td class="px-4 py-2 text-zinc-700">
+          {Mora.Recall.AdsProjector.slots(campaign) |> Enum.join(", ")}
+        </td>
+        <td class="px-4 py-2 text-right">
+          <div class="flex justify-end gap-1">
+            <button
+              :if={to_string(campaign.status) != "inactive"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={campaign.ad_campaign_id}
+              phx-value-verb="pause"
+              class="rounded px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
+            >
+              Pause
+            </button>
+            <button
+              :if={to_string(campaign.status) == "inactive"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={campaign.ad_campaign_id}
+              phx-value-verb="resume"
+              class="rounded px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+            >
+              Resume
+            </button>
+            <button
+              :if={to_string(campaign.status) != "archived"}
+              type="button"
+              phx-click="set_status"
+              phx-value-id={campaign.ad_campaign_id}
+              phx-value-verb="archive"
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100"
+            >
+              Archive
+            </button>
+            <a
+              href={"/manager/campaigns/#{campaign.ad_campaign_id}/edit"}
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              Edit
+            </a>
+          </div>
+        </td>
+      </tr>
+      <tr :if={@campaigns == []}>
+        <td colspan="5" class="px-4 py-4 text-center text-zinc-500">
+          No campaigns yet.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
