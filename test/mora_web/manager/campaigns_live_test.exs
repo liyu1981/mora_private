@@ -125,7 +125,7 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
     refute html =~ "Other tenant campaign"
   end
 
-  test "the campaign form creates a campaign", %{conn: conn} do
+  test "the campaign form creates a campaign from the structured audience controls", %{conn: conn} do
     {:ok, account} = Campaigns.create_account(@adp, %{name: "Form account", currency: "USD"})
 
     {:ok, view, _html} = live(conn, "/manager/campaigns/new")
@@ -137,7 +137,9 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
           ad_account_id: account.ad_account_id,
           objective: "conversion",
           placement: Jason.encode!(%{"slot_ids" => ["slot1", "slot2"]}),
-          audience_target: "{}"
+          audience_gender: "male",
+          audience_age_min: "18",
+          audience_age_max: "35"
         }
       })
 
@@ -150,13 +152,49 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
 
     assert created.objective == "conversion"
     assert created.placement == %{"slot_ids" => ["slot1", "slot2"]}
+
+    # the structured controls become the targeting expression the filter evaluates
+    assert created.audience_target == %{
+             "and" => [["male", []], ["age_between", [18, 35]]]
+           }
   end
 
-  test "an invalid audience target keeps the input and shows the error", %{
+  test "an audience of Any and no age targets everyone", %{conn: conn} do
+    {:ok, account} = Campaigns.create_account(@adp, %{name: "Everyone account", currency: "USD"})
+
+    {:ok, view, _html} = live(conn, "/manager/campaigns/new")
+
+    form =
+      form(view, "#campaign-form", %{
+        campaign: %{
+          name: "Everyone campaign",
+          ad_account_id: account.ad_account_id,
+          objective: "reach",
+          placement: Jason.encode!(%{"slot_id" => "slot1"}),
+          audience_gender: "any",
+          audience_age_min: "",
+          audience_age_max: ""
+        }
+      })
+
+    assert {:error, {:live_redirect, %{to: _path}}} = render_submit(form)
+
+    assert [created] =
+             Enum.filter(Campaigns.list_campaigns(@adp), &(&1.name == "Everyone campaign"))
+
+    # the empty map is what the context reads as "everyone"
+    assert created.audience_target == %{}
+  end
+
+  test "an invalid audience target in the JSON editor keeps the input and shows the error", %{
     conn: conn,
     account: account
   } do
     {:ok, view, _html} = live(conn, "/manager/campaigns/new")
+
+    # move to the JSON editor, which is where an expression the builder does not
+    # model can be written
+    render_click(view, "toggle_audience")
 
     html =
       view
@@ -178,6 +216,28 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
     refute Enum.any?(Campaigns.list_campaigns(@adp), &(&1.name == "Bad targeting"))
   end
 
+  test "the audience toggle converts a stored expression back into controls", %{conn: conn} do
+    {:ok, account} = Campaigns.create_account(@adp, %{name: "Toggle account", currency: "USD"})
+
+    {:ok, campaign} =
+      Campaigns.create_campaign(@adp, %{
+        name: "Toggle campaign",
+        account_id: account.ad_account_id,
+        placement: %{"slot_id" => "slot1"},
+        audience_target: %{"and" => [["female", []], ["age_between", [25, 40]]]}
+      })
+
+    {:ok, view, html} = live(conn, "/manager/campaigns/#{campaign.ad_campaign_id}/edit")
+
+    # a builder-representable expression opens in the structured form; toggling
+    # to JSON shows the expression, and toggling back restores the controls
+    html = render_click(view, "toggle_audience")
+    assert html =~ "age_between"
+
+    html = render_click(view, "toggle_audience")
+    assert html =~ "Female"
+  end
+
   test "a placement without slots is refused with the field named", %{
     conn: conn,
     account: account
@@ -192,7 +252,7 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
           ad_account_id: account.ad_account_id,
           objective: "reach",
           placement: "{}",
-          audience_target: "{}"
+          audience_gender: "any"
         }
       })
       |> render_submit()

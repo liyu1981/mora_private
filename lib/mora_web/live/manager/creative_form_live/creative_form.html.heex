@@ -1,0 +1,134 @@
+<div class="rounded-lg bg-white p-6 shadow ring-1 ring-zinc-200">
+  <.form
+    for={%{}}
+    as={:creative}
+    id="creative-form"
+    phx-submit="save"
+    class="space-y-5"
+  >
+    <div>
+      <label for="creative_name" class="block text-sm font-medium text-zinc-700">Name</label>
+      <input
+        type="text"
+        name="creative[name]"
+        id="creative_name"
+        value={@form["name"]}
+        required
+        class={[
+          "mt-1 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm",
+          @errors["name"] && "border-rose-400",
+          !@errors["name"] && "border-zinc-300"
+        ]}
+      />
+      <p :if={@errors["name"]} class="mt-1 text-xs text-rose-600">{@errors["name"]}</p>
+    </div>
+
+    <div :if={@show_account?}>
+      <label for="creative_ad_account_id" class="block text-sm font-medium text-zinc-700">
+        Account
+      </label>
+      <select
+        name="creative[ad_account_id]"
+        id="creative_ad_account_id"
+        required
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      >
+        <option value="">Choose an account…</option>
+        <option
+          :for={account <- @accounts}
+          value={account.ad_account_id}
+          selected={account.ad_account_id == @form["ad_account_id"]}
+        >
+          {account.name} ({account.ad_account_id})
+        </option>
+      </select>
+      <p :if={@errors["ad_account_id"]} class="mt-1 text-xs text-rose-600">
+        {@errors["ad_account_id"]}
+      </p>
+    </div>
+
+    <div>
+      <label for="creative_image" class="block text-sm font-medium text-zinc-700">Image URL</label>
+      <input
+        type="url"
+        name="creative[image]"
+        id="creative_image"
+        value={@form["image"]}
+        placeholder="https://example.com/banner.png"
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      />
+    </div>
+
+    <div>
+      <label for="creative_headline" class="block text-sm font-medium text-zinc-700">
+        Headline
+      </label>
+      <input
+        type="text"
+        name="creative[headline]"
+        id="creative_headline"
+        value={@form["headline"]}
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      />
+    </div>
+
+    <div>
+      <label for="creative_body" class="block text-sm font-medium text-zinc-700">Body</label>
+      <textarea
+        name="creative[body]"
+        id="creative_body"
+        rows="3"
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      >{@form["body"]}</textarea>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="creative_keywords" class="block text-sm font-medium text-zinc-700">
+          Keywords <span class="text-zinc-400">(comma-separated; feed keyword recall)</span>
+        </label>
+        <input
+          type="text"
+          name="creative[keywords]"
+          id="creative_keywords"
+          value={@form["keywords"]}
+          placeholder="iphone, smartphone"
+          class={[
+            "mt-1 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm",
+            @errors["creative_spec"] && "border-rose-400",
+            !@errors["creative_spec"] && "border-zinc-300"
+          ]}
+        />
+      </div>
+      <div>
+        <label for="creative_categories" class="block text-sm font-medium text-zinc-700">
+          Categories <span class="text-zinc-400">(comma-separated; feed category recall)</span>
+        </label>
+        <input
+          type="text"
+          name="creative[categories]"
+          id="creative_categories"
+          value={@form["categories"]}
+          placeholder="electronics, mobile"
+          class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+        />
+      </div>
+    </div>
+    <p :if={@errors["creative_spec"]} class="text-xs text-rose-600">{@errors["creative_spec"]}</p>
+
+    <div class="flex gap-3">
+      <button
+        type="submit"
+        class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+      >
+        Save
+      </button>
+      <a
+        href={@back}
+        class="rounded-lg bg-zinc-100 py-2 px-3 text-sm font-semibold leading-6 text-zinc-700 hover:bg-zinc-200"
+      >
+        Cancel
+      </a>
+    </div>
+  </.form>
+</div>

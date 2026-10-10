@@ -59,8 +59,13 @@ defmodule MoraWeb.Router do
       live "/campaigns/new", CampaignLive, :new
       live "/campaigns/:id", CampaignLive, :show
       live "/campaigns/:id/edit", CampaignLive, :edit
+      live "/campaigns/:campaign_id/ads/new", AdFormLive, :new
+      live "/ads/:id/edit", AdFormLive, :edit
       live "/creatives", CreativesLive, :index
+      live "/creatives/new", CreativeFormLive, :new
+      live "/creatives/:id/edit", CreativeFormLive, :edit
       live "/accounts", AccountsLive, :index
+      live "/accounts/:id/edit", AccountFormLive, :edit
     end
   end
 

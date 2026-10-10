@@ -1,0 +1,10 @@
+<h1 class="text-xl font-semibold text-zinc-900">Edit ad</h1>
+<p class="mt-1 text-sm text-zinc-500">{@ad.ad_ad_id}</p>
+<div class="mt-4">
+  <.ad_form
+    form={@form}
+    errors={@errors}
+    creatives={@creatives}
+    back={"/manager/campaigns/#{@ad.cid}"}
+  />
+</div>

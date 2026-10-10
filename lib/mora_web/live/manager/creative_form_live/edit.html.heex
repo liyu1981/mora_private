@@ -1,0 +1,11 @@
+<h1 class="text-xl font-semibold text-zinc-900">Edit creative</h1>
+<p class="mt-1 text-sm text-zinc-500">{@creative.ad_creative_id}</p>
+<div class="mt-4">
+  <.creative_form
+    form={@form}
+    errors={@errors}
+    accounts={[]}
+    show_account?={false}
+    back="/manager/creatives"
+  />
+</div>

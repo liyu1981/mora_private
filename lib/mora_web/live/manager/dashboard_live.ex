@@ -29,7 +29,7 @@ defmodule MoraWeb.Manager.DashboardLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, load(socket)}
+    {:ok, assign(socket, :days, 7)}
   end
 
   # embedded templates are function components; render/1 dispatches to the one
@@ -38,14 +38,28 @@ defmodule MoraWeb.Manager.DashboardLive do
   def render(assigns), do: index(assigns)
 
   @impl true
+  def handle_params(params, _url, socket) do
+    # a window picker: 7, 30 or 90 days, defaulted and clamped so a hand-edited
+    # URL cannot ask for an unbounded scan
+    days =
+      case Integer.parse(params["days"] || "") do
+        {n, ""} when n in [7, 30, 90] -> n
+        _ -> 7
+      end
+
+    {:noreply, load(assign(socket, :days, days))}
+  end
+
+  @impl true
   def handle_event("refresh", _params, socket) do
     {:noreply, load(socket)}
   end
 
   defp load(socket) do
     adp_id = socket.assigns.adp_id
+    days = socket.assigns.days
 
-    {:ok, window} = Report.parse_window(nil, nil)
+    {:ok, window} = Report.parse_window(days_ago_iso(days), nil)
     summary = Report.summary(adp_id, window)
     series = Report.series(adp_id, window)
     campaigns = Report.by_campaign(adp_id, window, 10)
@@ -68,5 +82,11 @@ defmodule MoraWeb.Manager.DashboardLive do
       delivery: delivery,
       max_daily_spend: series |> Enum.map(& &1.spend_micros) |> Enum.max(fn -> 0 end)
     )
+  end
+
+  defp days_ago_iso(days) do
+    DateTime.utc_now()
+    |> DateTime.add(-days * 86_400, :second)
+    |> DateTime.to_iso8601()
   end
 end

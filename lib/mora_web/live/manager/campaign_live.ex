@@ -22,11 +22,12 @@ defmodule MoraWeb.Manager.CampaignLive do
   embed_templates "campaign_live/*"
 
   alias Mora.Campaigns
+  alias Mora.Manager.Report
   alias Mora.Recall.AdsProjector
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket}
+    {:ok, assign(socket, :audience_mode, :simple)}
   end
 
   # the template is chosen by live_action: :new/:edit get the form, :show the
@@ -53,6 +54,16 @@ defmodule MoraWeb.Manager.CampaignLive do
          |> push_navigate(to: "/manager/campaigns")}
 
       campaign ->
+        # an expression the builder cannot represent opens in the JSON editor
+        # rather than being silently reshaped into something it is not
+        audience_mode =
+          case parse_audience(campaign.audience_target) do
+            {:simple, _fields} -> :simple
+            :unsupported -> :advanced
+          end
+
+        ads = Campaigns.list_ads(adp_id, %{campaign_id: id})
+
         {:noreply,
          socket
          |> assign(
@@ -60,8 +71,10 @@ defmodule MoraWeb.Manager.CampaignLive do
            live_action: socket.assigns.live_action,
            campaign: campaign,
            form: form_values(campaign),
+           audience_mode: audience_mode,
            errors: %{},
-           ads: Campaigns.list_ads(adp_id, %{campaign_id: id}),
+           ads: ads,
+           ad_metrics: ad_metrics(adp_id, ads),
            ad_budgets: ad_budgets(adp_id, id),
            accounts: Campaigns.list_accounts(adp_id),
            creatives: Campaigns.list_creatives(adp_id)
@@ -89,7 +102,7 @@ defmodule MoraWeb.Manager.CampaignLive do
   def handle_event("save", %{"campaign" => params}, socket) do
     adp_id = socket.assigns.adp_id
 
-    case attrs_from(params) do
+    case attrs_from(params, socket.assigns.audience_mode) do
       {:invalid_json, field} ->
         # An audience_target that does not parse must not silently become "everyone";
         # the operator's text stays in the textarea and the field is marked.
@@ -129,6 +142,46 @@ defmodule MoraWeb.Manager.CampaignLive do
 
           {:error, reason} ->
             {:noreply, put_flash(socket, :error, error_message(reason))}
+        end
+    end
+  end
+
+  def handle_event("update_form", %{"campaign" => params}, socket) do
+    # live tracking so the mode toggle can convert between the in-progress
+    # structured fields and the JSON without discarding what is on screen
+    {:noreply, assign(socket, :form, Map.merge(socket.assigns.form, params))}
+  end
+
+  def handle_event("toggle_audience", _params, socket) do
+    form = socket.assigns.form
+
+    case socket.assigns.audience_mode do
+      :simple ->
+        # moving to JSON: render the current structured fields as an expression
+        json =
+          form
+          |> build_audience()
+          |> Jason.encode!(pretty: true)
+
+        {:noreply,
+         socket
+         |> assign(audience_mode: :advanced, form: Map.put(form, "audience_target", json))}
+
+      :advanced ->
+        # moving to fields: parse the JSON if it is one of the shapes the builder
+        # can represent; otherwise stay in JSON and say why
+        case parse_audience(form["audience_target"]) do
+          {:simple, fields} ->
+            {:noreply, socket |> assign(audience_mode: :simple, form: Map.merge(form, fields))}
+
+          :unsupported ->
+            {:noreply,
+             socket
+             |> put_flash(
+               :error,
+               "That expression uses features the form builder does not model; " <>
+                 "it stays in the JSON editor"
+             )}
         end
     end
   end
@@ -192,11 +245,34 @@ defmodule MoraWeb.Manager.CampaignLive do
   defp reload_ads(socket) do
     adp_id = socket.assigns.adp_id
     campaign_id = socket.assigns.campaign.ad_campaign_id
+    ads = Campaigns.list_ads(adp_id, %{campaign_id: campaign_id})
 
     assign(socket,
-      ads: Campaigns.list_ads(adp_id, %{campaign_id: campaign_id}),
+      ads: ads,
+      ad_metrics: ad_metrics(adp_id, ads),
       ad_budgets: ad_budgets(adp_id, campaign_id)
     )
+  end
+
+  # Per-ad ledger metrics for the campaign's ads, over a 30-day window. The
+  # ledger is what was billed; the fired-event counts live in the analytics copy
+  # and are a different number (see Mora.Manager.DeliveryReport). Ads with no
+  # spend in the window are present with zeroes, so the table has a row per ad.
+  defp ad_metrics(adp_id, ads) do
+    ad_ids = MapSet.new(ads, & &1.ad_ad_id)
+
+    {:ok, window} = Report.parse_window(days_ago_iso(30), nil)
+
+    adp_id
+    |> Report.by_ad(window, 500)
+    |> Enum.filter(&MapSet.member?(ad_ids, &1.id))
+    |> Map.new(&{&1.id, &1})
+  end
+
+  defp days_ago_iso(days) do
+    DateTime.utc_now()
+    |> DateTime.add(-days * 86_400, :second)
+    |> DateTime.to_iso8601()
   end
 
   defp ad_budgets(adp_id, campaign_id) do
@@ -214,24 +290,50 @@ defmodule MoraWeb.Manager.CampaignLive do
       "ad_account_id" => "",
       "objective" => "reach",
       "placement" => Jason.encode!(%{"slot_ids" => ["slot1"]}, pretty: true),
-      "audience_target" => Jason.encode!(%{}, pretty: true)
+      "audience_target" => Jason.encode!(%{}, pretty: true),
+      "audience_gender" => "any",
+      "audience_age_min" => "",
+      "audience_age_max" => ""
     }
   end
 
   defp form_values(campaign) do
-    %{
+    fields =
+      case parse_audience(campaign.audience_target) do
+        {:simple, fields} ->
+          fields
+
+        :unsupported ->
+          %{"audience_gender" => "any", "audience_age_min" => "", "audience_age_max" => ""}
+      end
+
+    Map.merge(fields, %{
       "name" => campaign.name || "",
       "ad_account_id" => campaign.ad_account_id || "",
       "objective" => campaign.objective || "reach",
       "placement" => Jason.encode!(campaign.placement || %{}, pretty: true),
       "audience_target" => Jason.encode!(campaign.audience_target || %{}, pretty: true)
-    }
+    })
   end
 
   # The form speaks the API's vocabulary; the context renames what the tables
-  # call things. JSON textareas are decoded here so a parse error is a form
+  # call things. In simple mode the audience is built from the structured
+  # controls; in advanced mode the JSON is decoded, so a parse error is a form
   # error, not a crash inside the changeset.
-  defp attrs_from(params) do
+  defp attrs_from(params, :simple) do
+    with {:ok, placement} <- decode_map(params["placement"], "placement") do
+      {:ok,
+       %{
+         "name" => params["name"],
+         "account_id" => params["ad_account_id"],
+         "objective" => params["objective"],
+         "placement" => placement,
+         "audience_target" => build_audience(params)
+       }}
+    end
+  end
+
+  defp attrs_from(params, :advanced) do
     with {:ok, placement} <- decode_map(params["placement"], "placement"),
          {:ok, audience_target} <- decode_map(params["audience_target"], "audience_target") do
       {:ok,
@@ -243,6 +345,93 @@ defmodule MoraWeb.Manager.CampaignLive do
          "audience_target" => audience_target
        }}
     end
+  end
+
+  # Builds the audience expression from the structured controls. The three
+  # targeting functions are gender (`male`/`female`) and `age_between`; an empty
+  # selection is the empty map, which the context reads as "everyone".
+  #
+  # A single condition is still wrapped in `and`: `Contract.to_expr` requires the
+  # top level to be a combinator, so a bare `["male", []]` would be rejected.
+  defp build_audience(params) do
+    conditions =
+      []
+      |> add_gender(params["audience_gender"])
+      |> add_age(params["audience_age_min"], params["audience_age_max"])
+
+    if conditions == [] do
+      %{}
+    else
+      %{"and" => conditions}
+    end
+  end
+
+  defp add_gender(conditions, gender) when gender in ["male", "female"] do
+    conditions ++ [[gender, []]]
+  end
+
+  defp add_gender(conditions, _gender), do: conditions
+
+  defp add_age(conditions, min, max) do
+    case {parse_int(min), parse_int(max)} do
+      {min_int, max_int} when is_integer(min_int) and is_integer(max_int) ->
+        conditions ++ [["age_between", [min_int, max_int]]]
+
+      _ ->
+        # a half-filled range is dropped here and caught by the form's own
+        # validation before the context sees it
+        conditions
+    end
+  end
+
+  defp parse_int(value) when is_binary(value) do
+    case Integer.parse(String.trim(value)) do
+      {int, ""} -> int
+      _ -> nil
+    end
+  end
+
+  defp parse_int(_value), do: nil
+
+  # Parses a stored audience expression back into the structured controls, or
+  # reports that the builder cannot represent it (an `or`/`not`, an unknown
+  # function, a nested shape). The builder covers the whole of the current
+  # function set, so anything it cannot parse is genuinely out of its model.
+  #
+  # A JSON string is decoded first: after toggling to the JSON editor the form
+  # carries the expression as text, and toggling back must parse that text rather
+  # than report the builder cannot model a string.
+  defp parse_audience(text) when is_binary(text) do
+    case Jason.decode(text) do
+      {:ok, decoded} -> parse_audience(decoded)
+      _ -> :unsupported
+    end
+  end
+
+  defp parse_audience(target) when target in [nil, %{}], do: {:simple, empty_audience()}
+
+  defp parse_audience(%{"and" => list}) when is_list(list) do
+    Enum.reduce_while(list, {:simple, empty_audience()}, fn
+      ["male", []], {:simple, acc} ->
+        {:cont, {:simple, %{acc | "audience_gender" => "male"}}}
+
+      ["female", []], {:simple, acc} ->
+        {:cont, {:simple, %{acc | "audience_gender" => "female"}}}
+
+      ["age_between", [min, max]], {:simple, acc} ->
+        {:cont,
+         {:simple,
+          %{acc | "audience_age_min" => to_string(min), "audience_age_max" => to_string(max)}}}
+
+      _unsupported, _acc ->
+        {:halt, :unsupported}
+    end)
+  end
+
+  defp parse_audience(_other), do: :unsupported
+
+  defp empty_audience do
+    %{"audience_gender" => "any", "audience_age_min" => "", "audience_age_max" => ""}
   end
 
   defp decode_map(text, field) when is_binary(text) do
@@ -293,4 +482,11 @@ defmodule MoraWeb.Manager.CampaignLive do
   end
 
   def budget_value(_position), do: ""
+
+  @doc "Per-ad ledger delivery for the table: impressions and clicks in the window."
+  def ad_delivery(nil), do: "—"
+
+  def ad_delivery(%{events: events}) do
+    "#{events.impressions} impr · #{events.clicks} clicks"
+  end
 end

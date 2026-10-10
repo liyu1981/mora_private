@@ -4,6 +4,7 @@
     as={:campaign}
     id="campaign-form"
     phx-submit="save"
+    phx-change="update_form"
     class="space-y-5"
   >
     <div>
@@ -80,10 +81,89 @@
     </div>
 
     <div>
-      <label for="campaign_audience_target" class="block text-sm font-medium text-zinc-700">
-        Audience target <span class="text-zinc-400">(JSON expression; {} = everyone)</span>
-      </label>
+      <div class="flex items-center justify-between">
+        <label class="block text-sm font-medium text-zinc-700">Audience target</label>
+        <button
+          type="button"
+          phx-click="toggle_audience"
+          class="text-xs text-zinc-500 underline hover:text-zinc-700"
+        >
+          {if @audience_mode == :simple, do: "Edit as JSON", else: "Use the form"}
+        </button>
+      </div>
+
+      <div :if={@audience_mode == :simple} class="mt-2 space-y-3">
+        <fieldset>
+          <legend class="text-sm text-zinc-600">Gender</legend>
+          <div class="mt-1 flex gap-4 text-sm">
+            <label class="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="campaign[audience_gender]"
+                value="any"
+                checked={@form["audience_gender"] in [nil, "", "any"]}
+                class="border-zinc-300 text-zinc-900 focus:ring-0"
+              />
+              Any
+            </label>
+            <label class="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="campaign[audience_gender]"
+                value="male"
+                checked={@form["audience_gender"] == "male"}
+                class="border-zinc-300 text-zinc-900 focus:ring-0"
+              />
+              Male
+            </label>
+            <label class="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="campaign[audience_gender]"
+                value="female"
+                checked={@form["audience_gender"] == "female"}
+                class="border-zinc-300 text-zinc-900 focus:ring-0"
+              />
+              Female
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="text-sm text-zinc-600">Age range <span class="text-zinc-400">(optional)</span></legend>
+          <div class="mt-1 flex items-center gap-2 text-sm">
+            <input
+              type="number"
+              name="campaign[audience_age_min]"
+              value={@form["audience_age_min"]}
+              min="0"
+              placeholder="min"
+              aria-label="minimum age"
+              class="w-24 rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+            <span class="text-zinc-400">to</span>
+            <input
+              type="number"
+              name="campaign[audience_age_max]"
+              value={@form["audience_age_max"]}
+              min="0"
+              placeholder="max"
+              aria-label="maximum age"
+              class="w-24 rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+          </div>
+          <p class="mt-1 text-xs text-zinc-400">
+            Leave both blank to target every age.
+          </p>
+        </fieldset>
+
+        <p class="text-xs text-zinc-400">
+          Targets everyone when gender is Any and the age range is blank.
+        </p>
+      </div>
+
       <textarea
+        :if={@audience_mode == :advanced}
         name="campaign[audience_target]"
         id="campaign_audience_target"
         rows="4"
@@ -93,6 +173,7 @@
           !@errors["audience_target"] && "border-zinc-300"
         ]}
       >{@form["audience_target"]}</textarea>
+
       <p :if={@errors["audience_target"]} class="mt-1 text-xs text-rose-600">
         {@errors["audience_target"]}
       </p>

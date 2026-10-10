@@ -1,7 +1,17 @@
-<h1 class="text-xl font-semibold text-zinc-900">Creatives</h1>
-<p class="mt-1 text-sm text-zinc-500">
-  Creative specs are edited through the API (<code class="font-mono">POST /api/v1/creatives</code>).
-</p>
+<div class="flex items-center justify-between">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">Creatives</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      The renderable content an ad shows; keywords and categories feed recall.
+    </p>
+  </div>
+  <a
+    href="/manager/creatives/new"
+    class="rounded-lg bg-zinc-900 py-2 px-3 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+  >
+    New creative
+  </a>
+</div>
 
 <div class="mt-4 rounded-lg bg-white shadow ring-1 ring-zinc-200">
   <table class="w-full text-sm">
@@ -55,6 +65,12 @@
             >
               Archive
             </button>
+            <a
+              href={"/manager/creatives/#{creative.ad_creative_id}/edit"}
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              Edit
+            </a>
           </div>
         </td>
       </tr>

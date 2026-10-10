@@ -74,8 +74,10 @@ curl -H "authorization: Bearer $TOKEN" localhost:8400/api/v1/metrics/summary
 ```
 
 Or use the browser UI at `http://localhost:8400/manager` — a dashboard with spend,
-delivery and budget utilization, plus campaign/creative/account management with
-inline pause/resume. It logs in with the publisher id and the dev password from
+delivery and budget utilization over a 7/30/90-day window, plus full
+campaign/ad/creative/account management: create and edit ads with a fixed or paced
+bid, build campaign targeting with the audience form (or raw JSON), and pause or
+resume delivery inline. It logs in with the publisher id and the dev password from
 `config/dev.exs` (`dev`); in production the password comes from
 `MORA_MANAGER_PASSWORD` and login is disabled when it is unset.
 

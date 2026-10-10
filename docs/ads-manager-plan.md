@@ -1,8 +1,8 @@
 # Ads Manager — Plan
 
-Status: **M0, M1, M2 and M3 are built.** M4 is partially built — the UI slice
-backed by M0 + M1; the remaining stretch (multi-step forms, expression builder,
-per-day window picker) is not.
+Status: **built.** M0 (management API), M1 (ledger metrics), M2 (delivery
+analytics), M3 (hardening) and M4 (LiveView UI) are all implemented. See "What
+was built" at the end for the module map.
 
 Built (see the What was built section at the end for the module map):
 
@@ -24,10 +24,8 @@ Built (see the What was built section at the end for the module map):
 Production exposure is gated by the `manage` scope: a serving token cannot manage.
 Mint a manager token with `scope: "manage"` (or `"admin"`).
 
-Remaining: the rest of M4 (multi-step forms, expression builder, per-day window
-picker).
-
-**M4 is partially built** — the UI slice backed by M0 + M1:
+**M4 is built** — the LiveView UI at `/manager`, backed by the same context
+modules the API uses (no second business-logic path):
 
 - `/manager/login` — single-operator session auth; publisher id chosen at login
   and fixed in the session, so every LiveView reads its tenant the way the API
@@ -35,19 +33,34 @@ picker).
   production; unset disables login rather than defaulting to a known string).
 - `/manager` — dashboard: M1 summary, budget-today utilization, a daily-spend
   SVG chart, per-campaign table; the rollup-freshness watermark is rendered
-  rather than hidden.
+  rather than hidden. A 7/30/90-day window picker (clamped, so a hand-edited URL
+  cannot ask for an unbounded scan) and a delivery section from the analytics
+  copy, labelled *approximate* and degrading to a note when the store is absent.
 - `/manager/campaigns` — list with status filter and inline pause/resume/archive,
   going through `Mora.Campaigns.set_campaign_status/3` so a pause re-projects in
   the same transaction.
-- `/manager/campaigns/:id` — campaign detail with its ads, per-ad pause/resume,
-  and daily-budget caps; new/edit form with the map columns as JSON textareas
-  whose write-time validation errors render under the field.
-- `/manager/creatives`, `/manager/accounts` — lists with status verbs / inline
-  create.
+- `/manager/campaigns/:id` — campaign detail with its ads, per-ad ledger
+  delivery (impressions/clicks), per-ad pause/resume, and daily-budget caps.
+- `/manager/campaigns/:id/ads/new`, `/manager/ads/:id/edit` — the ad form: creative
+  and cost-model selects, a fixed bid or a paced amount with a window, landing URL
+  and flight window. The bid shape maps onto what `Mora.Campaigns` validates, so
+  an ad that would project into no bid is refused at the keyboard.
+- `/manager/campaigns/new`, `/:id/edit` — campaign form. Placement is a
+  slot-list input; the audience target is a **structured builder** (gender + age
+  range, covering the whole of the current function set) with a toggle to a raw
+  JSON editor for expressions the builder does not model — and back, when the
+  expression is one it can represent. Write-time validation errors render under
+  the field.
+- `/manager/creatives`, `/creatives/new`, `/creatives/:id/edit` — list with status
+  verbs, and a form with structured fields for the render/recall keys (image,
+  headline, body, keywords, categories). Keys the form does not model are
+  preserved across a save, so a round trip cannot silently delete them.
+- `/manager/accounts`, `/accounts/:id/edit` — list with inline create, and an
+  edit form. The currency help text states that changing it relabels rather than
+  converts.
 
 The UI consumes the same context modules the API does — no second business-logic
-path. Ad/creative spec editing stays API-only for now: those shapes are the
-render contract, and a pretty form builder for them is the M4 stretch.
+path.
 
 An ads manager is the operator-facing half of Mora: today the only way to create a
 campaign is `priv/repo/seeds.exs` or a mix task, and the only way to see whether it
@@ -325,3 +338,38 @@ recur silently. This is exactly the class of bug the missing coverage allowed.
 
 **Verified:** 37 new tests (delivery report against real ClickHouse, the feedback
 fix, scopes, audit, idempotency, release-mode boundary), plus the existing suite.
+
+### M4 (completed) — the rest of the UI
+
+The first M4 slice covered login, the dashboard, the campaign list and the JSON
+textarea forms. This completes the remaining surface:
+
+| Addition | Purpose |
+|---|---|
+| `MoraWeb.Manager.AdFormLive` | Ad create/edit: creative and cost-model selects, a fixed bid or a paced amount with a window, landing URL, flight window. The bid shape maps onto what `Mora.Campaigns` validates |
+| `MoraWeb.Manager.CreativeFormLive` | Creative create/edit with structured fields for the render/recall keys; unknown spec keys survive a save |
+| `MoraWeb.Manager.AccountFormLive` | Account edit; the currency help text says a change relabels rather than converts |
+| Audience builder | The campaign form's `audience_target` is now gender + age controls (the whole of the current function set) with a toggle to a raw JSON editor and back |
+| Per-ad delivery | The campaign detail shows per-ad ledger impressions/clicks alongside the budget bar |
+| Window picker | The dashboard takes a clamped 7/30/90-day window via `live_patch` |
+
+**Design notes:**
+
+- **The audience builder covers the whole function set, and says so when it does
+  not.** The three targeting functions are `male`, `female` and `age_between`; the
+  builder expresses all of them. An expression it cannot represent — an `or`/`not`,
+  an unknown function — opens in (and stays in) the JSON editor rather than being
+  silently reshaped. Toggling back parses the JSON, so a round trip through the
+  builder does not destroy an expression it cannot model.
+- **A creative round trip preserves keys the form does not model.** A structured
+  form over a free-form map must not delete what it cannot represent; the spec is
+  merged, not replaced.
+- **An ad that would bid nothing is refused at the keyboard.** The form hands the
+  context an empty budget map when neither bid nor paced amount is filled, so the
+  validation names what is missing instead of the ad silently never serving.
+- **The window picker is clamped.** A hand-edited `?days=9999` falls back to the
+  default rather than becoming an unbounded scan.
+
+**Verified:** 413 tests pass (9 new for the forms, plus the updated audience
+builder tests); credo --strict clean. Every new page was driven over real HTTP
+against seeded data.

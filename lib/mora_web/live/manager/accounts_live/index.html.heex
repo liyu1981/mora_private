@@ -60,6 +60,7 @@
           <th class="px-4 py-2 font-medium">Account</th>
           <th class="px-4 py-2 font-medium">Currency</th>
           <th class="px-4 py-2 font-medium">Timezone</th>
+          <th class="px-4 py-2 font-medium text-right">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-zinc-100">
@@ -70,9 +71,17 @@
           </td>
           <td class="px-4 py-2 text-zinc-700">{account.currency || "—"}</td>
           <td class="px-4 py-2 text-zinc-700">{account.timezone || "—"}</td>
+          <td class="px-4 py-2 text-right">
+            <a
+              href={"/manager/accounts/#{account.ad_account_id}/edit"}
+              class="rounded px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              Edit
+            </a>
+          </td>
         </tr>
         <tr :if={@accounts == []}>
-          <td colspan="3" class="px-4 py-4 text-center text-zinc-500">
+          <td colspan="4" class="px-4 py-4 text-center text-zinc-500">
             No accounts yet.
           </td>
         </tr>
