@@ -26,8 +26,10 @@ config :mora, Mora.ChRepo,
 # to bundle .js and .css sources.
 config :mora, MoraWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
-  # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
-  http: [ip: {127, 0, 0, 1}, port: 4000],
+  # Bind on all interfaces so the ad server is reachable from outside the box
+  # (containers, a phone on the LAN, another machine). Note this exposes /dev/dashboard
+  # and /swaggerui, which have no authentication, so it is for development only.
+  http: [ip: {0, 0, 0, 0}, port: 8400],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
