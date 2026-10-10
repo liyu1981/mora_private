@@ -81,6 +81,16 @@ resume delivery inline. It logs in with the publisher id and the dev password fr
 `config/dev.exs` (`dev`); in production the password comes from
 `MORA_MANAGER_PASSWORD` and login is disabled when it is unset.
 
+The **test drive** at `/manager/test-drive` runs the real auction against your
+live data: set the slots, objective, recall terms and an audience profile, run it,
+and see the funnel — who was recalled, who could bid, who passed the budget
+filter, who won — and which candidates dropped out at each stage. With
+**Fire tracking** on, it fires the signed impression and click pixels over HTTP
+against this endpoint (the full path a browser takes) and reports what the ledger
+and the analytics copy recorded, with a re-check for the asynchronous consumer.
+Reserving budget and firing tracking are opt-in, and the page says what each does
+before you turn it on.
+
 The manager reports two families of numbers, and keeps them apart:
 
 - **Ledger metrics** (`/api/v1/metrics/...`) — spend and paid events from the

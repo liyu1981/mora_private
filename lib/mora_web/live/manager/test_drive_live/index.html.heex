@@ -1,0 +1,399 @@
+<div class="flex items-start justify-between">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">Test drive</h1>
+    <p class="mt-1 max-w-2xl text-sm text-zinc-500">
+      Run the real auction against your live data and see exactly what a serve
+      returns — who was recalled, who could bid, who passed the budget filter, who
+      won. Optionally fire the tracking pixels and watch the ledger and analytics
+      copy record them. Runs are real: with <span class="font-medium">Reserve
+      budget</span> on they hold budget, and a fired impression commits spend.
+    </p>
+  </div>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <%!-- request parameters --%>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200 lg:col-span-2">
+    <h2 class="text-sm font-semibold text-zinc-900">Request</h2>
+    <.form
+      for={%{}}
+      as={:drive}
+      id="test-drive-form"
+      phx-submit="run"
+      phx-change="update_form"
+      class="mt-3 space-y-4"
+    >
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label for="td_slots" class="block text-sm text-zinc-700">Slots</label>
+          <input
+            type="text"
+            name="slots"
+            id="td_slots"
+            value={@params["slots"]}
+            placeholder="slot1, slot2"
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          />
+          <p class="mt-1 text-xs text-zinc-400">Comma-separated slot ids to request.</p>
+        </div>
+        <div>
+          <label for="td_objective" class="block text-sm text-zinc-700">Objective</label>
+          <select
+            name="objective"
+            id="td_objective"
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          >
+            <option value="reach" selected={@params["objective"] == "reach"}>reach</option>
+            <option value="conversion" selected={@params["objective"] == "conversion"}>
+              conversion
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label for="td_recall_type" class="block text-sm text-zinc-700">Recall</label>
+          <select
+            name="recall_type"
+            id="td_recall_type"
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          >
+            <option value="keyword" selected={@params["recall_type"] == "keyword"}>
+              keyword match
+            </option>
+            <option value="category" selected={@params["recall_type"] == "category"}>
+              category match
+            </option>
+          </select>
+        </div>
+        <div>
+          <label for="td_recall_expr" class="block text-sm text-zinc-700">
+            Recall terms <span class="text-zinc-400">(comma-separated)</span>
+          </label>
+          <input
+            type="text"
+            name="recall_expr"
+            id="td_recall_expr"
+            value={@params["recall_expr"]}
+            placeholder="iphone, smartphone"
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          />
+          <p class="mt-1 text-xs text-zinc-400">
+            Empty recalls everything the objective and slots allow.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4">
+        <div>
+          <label for="td_auction_type" class="block text-sm text-zinc-700">Auction</label>
+          <select
+            name="auction_type"
+            id="td_auction_type"
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          >
+            <option value="gsp" selected={@params["auction_type"] == "gsp"}>gsp (second price)</option>
+            <option value="vcg" selected={@params["auction_type"] == "vcg"}>vcg</option>
+          </select>
+        </div>
+        <div>
+          <label for="td_user_id" class="block text-sm text-zinc-700">User id</label>
+          <input
+            type="text"
+            name="user_id"
+            id="td_user_id"
+            value={@params["user_id"]}
+            required
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          />
+          <p class="mt-1 text-xs text-zinc-400">Keyed to the audience profile and pixel.</p>
+        </div>
+        <div>
+          <label for="td_session_id" class="block text-sm text-zinc-700">Session id</label>
+          <input
+            type="text"
+            name="session_id"
+            id="td_session_id"
+            value={@params["session_id"]}
+            class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+          />
+        </div>
+      </div>
+
+      <%!-- audience profile: the row the audience filter matches against --%>
+      <fieldset class="space-y-2 rounded-lg bg-zinc-50 p-3">
+        <legend class="px-1 text-sm font-medium text-zinc-900">Audience profile</legend>
+        <p class="px-1 text-xs text-zinc-500">
+          Saved to <code class="font-mono">ad_users</code> before the run — this is the
+          profile the audience filter actually matches. A blank field is <em>unknown</em>,
+          which fails that predicate rather than matching everyone.
+        </p>
+        <div class="grid grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm text-zinc-700">Gender</label>
+            <div class="mt-1 flex gap-3 text-sm">
+              <label class="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="gender"
+                  value=""
+                  checked={@params["gender"] in [nil, ""]}
+                  class="border-zinc-300 text-zinc-900 focus:ring-0"
+                />
+                any
+              </label>
+              <label class="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="male"
+                  checked={@params["gender"] == "male"}
+                  class="border-zinc-300 text-zinc-900 focus:ring-0"
+                />
+                male
+              </label>
+              <label class="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="female"
+                  checked={@params["gender"] == "female"}
+                  class="border-zinc-300 text-zinc-900 focus:ring-0"
+                />
+                female
+              </label>
+            </div>
+          </div>
+          <div>
+            <label for="td_age_min" class="block text-sm text-zinc-700">Age min</label>
+            <input
+              type="number"
+              name="age_min"
+              id="td_age_min"
+              value={@params["age_min"]}
+              min="0"
+              placeholder="unknown"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+          </div>
+          <div>
+            <label for="td_age_max" class="block text-sm text-zinc-700">Age max</label>
+            <input
+              type="number"
+              name="age_max"
+              id="td_age_max"
+              value={@params["age_max"]}
+              min="0"
+              placeholder="unknown"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <label class="flex items-center gap-2 text-sm text-zinc-700">
+          <input
+            type="checkbox"
+            name="reserve"
+            value="true"
+            checked={@reserve?}
+            class="rounded border-zinc-300 text-zinc-900 focus:ring-0"
+          />
+          Reserve budget
+        </label>
+        <label class="flex items-center gap-2 text-sm text-zinc-700">
+          <input
+            type="checkbox"
+            name="fire_tracking"
+            value="true"
+            checked={@fire_tracking?}
+            class="rounded border-zinc-300 text-zinc-900 focus:ring-0"
+          />
+          Fire tracking after the auction
+        </label>
+        <button
+          type="submit"
+          class="ml-auto rounded-lg bg-zinc-900 py-2 px-4 text-sm font-semibold leading-6 text-white hover:bg-zinc-700"
+        >
+          Run auction
+        </button>
+      </div>
+
+      <p :if={@reserve?} class="text-xs text-amber-700">
+        Reserving budget holds real cap for the winners. A fired impression then
+        commits that spend.
+      </p>
+      <p :if={@fire_tracking?} class="text-xs text-amber-700">
+        Firing sends the signed impression and click pixels over HTTP against this
+        endpoint — the full path a browser takes. A fired impression is a real
+        recorded event.
+      </p>
+    </.form>
+  </div>
+
+  <%!-- run summary --%>
+  <div class="rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+    <h2 class="text-sm font-semibold text-zinc-900">Last run</h2>
+    <div :if={is_nil(@result)} class="mt-3 text-sm text-zinc-500">
+      No run yet. Configure the request and press Run auction.
+    </div>
+    <div :if={@result} class="mt-3 space-y-3 text-sm">
+      <p class="text-xs text-zinc-400">
+        request <span class="font-mono">{@result.request_id}</span>
+      </p>
+      <.funnel stages={@result.funnel} />
+      <p :if={@result.reserved?} class="text-xs text-emerald-700">
+        Budget was reserved for the winners.
+      </p>
+      <p :if={not @result.reserved?} class="text-xs text-zinc-500">
+        No budget reserved — a fired impression records at zero cost.
+      </p>
+    </div>
+  </div>
+</div>
+
+<%!-- winners --%>
+<div :if={@result && @result.winners != []} class="mt-6 rounded-lg bg-white shadow ring-1 ring-zinc-200">
+  <h2 class="px-4 pt-4 text-sm font-semibold text-zinc-900">
+    Winners ({length(@result.winners)})
+  </h2>
+  <table class="mt-2 w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-4 py-2 font-medium">Ad</th>
+        <th class="px-4 py-2 font-medium">Slot</th>
+        <th class="px-4 py-2 font-medium">Cost</th>
+        <th class="px-4 py-2 font-medium">eCPM</th>
+        <th class="px-4 py-2 font-medium">Creative</th>
+        <th class="px-4 py-2 font-medium">Landing</th>
+        <th class="px-4 py-2 font-medium">Tracking</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={ad <- winner_ads(@result)} class="align-top hover:bg-zinc-50">
+        <td class="px-4 py-2 font-mono text-xs text-zinc-700">{ad.ad_id}</td>
+        <td class="px-4 py-2 text-zinc-700">{ad.slot_id || "—"}</td>
+        <td class="px-4 py-2 text-zinc-700">{money(ad.cost)}</td>
+        <td class="px-4 py-2 text-zinc-700">{money(ad.ecpm)}</td>
+        <td class="px-4 py-2 text-zinc-700">
+          {ad.creative["headline"] || ad.creative["image"] || "—"}
+        </td>
+        <td class="px-4 py-2">
+          <span class="block max-w-[16rem] truncate text-xs text-zinc-500">{ad.landing_url || "—"}</span>
+        </td>
+        <td class="px-4 py-2">
+          <div class="space-y-1 font-mono text-[11px] text-zinc-500">
+            <div class="max-w-[20rem] truncate">{ad.track["impression_url"]}</div>
+            <div class="max-w-[20rem] truncate">{ad.track["click_url"]}</div>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div :if={@result && @result.winners == []} class="mt-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+  <h2 class="font-semibold">No winner</h2>
+  <p class="mt-1">
+    {@result.funnel
+    |> then(fn f ->
+      cond do
+        f.recalled == [] -> "Nothing was recalled — no ad matches this objective, slot and recall."
+        f.bidded == [] -> "Ads were recalled but none could bid — check each ad's budget shape."
+        f.budget_ok == [] -> "Bids existed but all were filtered by budget — the ads are out of budget or frequency-capped."
+        true -> "Bids passed the filter but none won the auction."
+      end
+    end)}
+  </p>
+</div>
+
+<%!-- tracking + evidence --%>
+<div :if={@tracking} class="mt-6 rounded-lg bg-white p-4 shadow ring-1 ring-zinc-200">
+  <div class="flex items-center justify-between">
+    <h2 class="text-sm font-semibold text-zinc-900">Tracking</h2>
+    <button
+      type="button"
+      phx-click="recheck"
+      class="rounded bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200"
+    >
+      Check again
+    </button>
+  </div>
+
+  <table class="mt-3 w-full text-sm">
+    <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+      <tr>
+        <th class="px-3 py-2 font-medium">Ad</th>
+        <th class="px-3 py-2 font-medium">Impression pixel</th>
+        <th class="px-3 py-2 font-medium">Click pixel</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      <tr :for={row <- @tracking} class="hover:bg-zinc-50">
+        <td class="px-3 py-2 font-mono text-xs text-zinc-700">{row.ad_id}</td>
+        <td class="px-3 py-2"><.fire_result result={row.impression} /></td>
+        <td class="px-3 py-2"><.fire_result result={row.click} /></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <%!-- the track ids are the join key into the ledger and the analytics copy;
+        showing them lets an operator correlate by hand when the read-back lags --%>
+  <p class="mt-2 text-xs text-zinc-400">
+    Track ids: <span class="font-mono" id="track-ids">{Enum.join(@track_ids, ", ")}</span>
+  </p>
+
+  <div :if={@evidence} class="mt-4 space-y-3">
+    <h3 class="text-sm font-semibold text-zinc-900">What was recorded</h3>
+
+    <div class="grid grid-cols-3 gap-4 text-sm">
+      <div>
+        <p class="text-zinc-500">Ledger rows</p>
+        <p class="mt-1 text-xl font-semibold text-zinc-900">{length(@evidence.ledger)}</p>
+      </div>
+      <div>
+        <p class="text-zinc-500">Analytics events</p>
+        <p :if={@evidence.events.available?} class="mt-1 text-xl font-semibold text-zinc-900">
+          {@evidence.events.impressions} impr · {@evidence.events.clicks} clicks
+        </p>
+        <p :if={not @evidence.events.available?} class="mt-1 text-sm text-zinc-500">
+          not available on this node
+        </p>
+      </div>
+      <div>
+        <p class="text-zinc-500">Consistency</p>
+        <p class="mt-1 text-sm text-zinc-500">eventually consistent</p>
+      </div>
+    </div>
+
+    <div :if={@evidence.ledger == []} class="text-sm text-amber-700">
+      Nothing in the ledger yet — the consumer is behind Kafka. This re-checks
+      automatically; press Check again if it stays empty.
+    </div>
+
+    <table :if={@evidence.ledger != []} class="w-full text-sm">
+      <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+        <tr>
+          <th class="px-3 py-2 font-medium">Kind</th>
+          <th class="px-3 py-2 font-medium">Amount</th>
+          <th class="px-3 py-2 font-medium">Track id</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-100">
+        <tr :for={row <- @evidence.ledger} class="hover:bg-zinc-50">
+          <td class="px-3 py-2 text-zinc-700">{row.kind}</td>
+          <td class="px-3 py-2 text-zinc-700">{money(row.amount_micros)}</td>
+          <td class="px-3 py-2 font-mono text-xs text-zinc-500">{row.track_id}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="text-xs text-zinc-400">
+      Ledger amounts are what was charged. With Reserve budget off there is no
+      reservation to commit, so an impression is recorded at zero cost — the row
+      is there; the amount is 0.
+    </div>
+  </div>
+</div>

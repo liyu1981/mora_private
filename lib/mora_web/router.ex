@@ -66,6 +66,7 @@ defmodule MoraWeb.Router do
       live "/creatives/:id/edit", CreativeFormLive, :edit
       live "/accounts", AccountsLive, :index
       live "/accounts/:id/edit", AccountFormLive, :edit
+      live "/test-drive", TestDriveLive, :index
     end
   end
 

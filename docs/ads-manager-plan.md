@@ -1,8 +1,9 @@
 # Ads Manager — Plan
 
 Status: **built.** M0 (management API), M1 (ledger metrics), M2 (delivery
-analytics), M3 (hardening) and M4 (LiveView UI) are all implemented. See "What
-was built" at the end for the module map.
+analytics), M3 (hardening) and M4 (LiveView UI) are all implemented, including
+the delivery test / demo UI (`/manager/test-drive`). See "What was built" at the
+end for the module map.
 
 Built (see the What was built section at the end for the module map):
 
@@ -58,6 +59,11 @@ modules the API uses (no second business-logic path):
 - `/manager/accounts`, `/accounts/:id/edit` — list with inline create, and an
   edit form. The currency help text states that changing it relabels rather than
   converts.
+- `/manager/test-drive` — the delivery test / demo UI: configure slots, objective,
+  recall terms and an audience profile, run the real auction, see the funnel
+  (recalled → could bid → passed budget → won) and which candidates dropped where;
+  optionally fire the signed tracking pixels and watch the ledger and analytics
+  copy record them. Reserve-budget and fire-tracking are opt-in and stated as such.
 
 The UI consumes the same context modules the API does — no second business-logic
 path.
@@ -372,4 +378,48 @@ textarea forms. This completes the remaining surface:
 
 **Verified:** 413 tests pass (9 new for the forms, plus the updated audience
 builder tests); credo --strict clean. Every new page was driven over real HTTP
+against seeded data.
+
+---
+
+## What was built — the delivery test / demo UI (`/manager/test-drive`)
+
+A page to answer the question an operator actually has when a campaign "is not
+serving": *where in the pipeline did my candidate disappear?* It runs the **real**
+auction — the same recall → bid → budget-filter → auction → render path
+`/api/ad_serve` runs — and can fire the tracking pixels and show what the ledger
+and analytics copy recorded.
+
+| Addition | Purpose |
+|---|---|
+| `lib/test_drive.ex` | `Mora.TestDrive`: runs the real pipeline, upserts the audience profile into `ad_users`, fires the signed pixels over HTTP, reads back evidence |
+| `lib/mora_web/live/manager/test_drive_live.ex` | The `/manager/test-drive` page: request form, funnel, winners table, tracking + evidence panel |
+| `:pixel_firer` seam | Tests swap the pixel fire rather than mock Finch — Snap shares the Finch pool for recall, so mocking it would break the search too |
+
+**Design notes:**
+
+- **The funnel is the point.** Every stage's ad ids are reported — recalled,
+  could bid, passed budget, won — plus which candidates dropped out at each stage
+  (`dropped_no_bid`, `dropped_budget`, `dropped_auction`). A missing candidate
+  comes with the reason it is missing, which is the question, not just the answer.
+- **The audience profile is a real `ad_users` row**, upserted before the run.
+  The profile you configure is the profile the filter matches — not a local
+  override. A blank gender/age is *unknown*, which fails every gender/age
+  predicate; the page says so rather than implying a blank matches everyone.
+- **Firing tracking is a real pixel fire.** The impression and click URLs are the
+  signed ones the auction produced, fetched over HTTP against this endpoint —
+  signature verification, the producer, the consumer, the ledger commit and the
+  ClickHouse write all run exactly as for a browser.
+- **The evidence is re-checkable, not promised.** The consumer is asynchronous,
+  so an event fired a moment ago may not be recorded yet. The page polls a few
+  times and always offers a re-check; what cannot be read (a serving-only node
+  with no analytics store) is reported as unavailable, not as zeroes.
+- **Reserving is opt-in, and off by default.** A real serve holds budget for its
+  winners; a test that held budget on every run would drain the cap through
+  clicking. Off, the auction still *filters* on available budget — the result
+  stays realistic — it just holds nothing, and a fired impression records at zero
+  cost. The page states this, so a demo is not mistaken for a dry run.
+
+**Verified:** 435 tests pass (22 new: the context against real OpenSearch/Redis/
+Postgres, and the LiveView page). Every page section was driven over real HTTP
 against seeded data.
