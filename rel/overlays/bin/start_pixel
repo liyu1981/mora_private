@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+cd -P -- "$(dirname -- "$0")"
+MORA_RELEASE_MODE=pixel PHX_SERVER=true exec ./mora start

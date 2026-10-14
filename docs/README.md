@@ -86,6 +86,18 @@ MIX_ENV=prod mix release --overwrite
 _build/prod/rel/mora/bin/mora start
 ```
 
+The release also carries a script per role, so an orchestrator picks the role by
+command instead of by env var — same binary, no compiled-in difference:
+
+```bash
+_build/prod/rel/mora/bin/start_auction   # MORA_RELEASE_MODE=serving
+_build/prod/rel/mora/bin/start_pixel     # MORA_RELEASE_MODE=pixel
+_build/prod/rel/mora/bin/server          # MORA_RELEASE_MODE=all (the default)
+```
+
+Scale the auction by running more `start_auction` instances against the same
+Postgres, Redis and OpenSearch; there is no node-to-node coordination to configure.
+
 Every credential is read from the environment in production; see
 [.env.example](../.env.example).
 
