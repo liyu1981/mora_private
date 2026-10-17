@@ -8,6 +8,7 @@ Internal engineering docs for the Mora ad server.
 | [audit.md](audit.md) | Gap analysis — what's missing or broken, with file references |
 | [roadmap.md](roadmap.md) | Phased plan to a usable, production-ready ad server |
 | [ads-manager-plan.md](ads-manager-plan.md) | Proposed ads manager: campaign management API + metrics (Phase 6 candidate) |
+| [creative-audience-ocpm-plan.md](creative-audience-ocpm-plan.md) | Proposed plan: typed creative formats, audience categories (attributes + segments), and OCPM pricing |
 
 ## Settled architecture decisions
 

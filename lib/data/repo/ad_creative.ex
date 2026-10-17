@@ -4,11 +4,13 @@ defmodule Mora.Repo.AdCreative do
   import Ecto.Changeset
 
   alias Mora.Fields.Enums.ActiveStatus
+  alias Mora.Fields.Enums.CreativeFormat
 
   @primary_key {:ad_creative_id, :string, []}
   schema "ad_creative" do
     field :name, :string
     field :status, Mora.Fields.Enums.ActiveStatus, default: :active
+    field :format, CreativeFormat, default: :image
     field :creative_spec, :map, default: %{}
 
     belongs_to :publisher, Mora.Repo.AdPublisher,
@@ -34,9 +36,11 @@ defmodule Mora.Repo.AdCreative do
       :ad_account_id,
       :name,
       :status,
+      :format,
       :creative_spec
     ])
     |> validate_required([:ad_creative_id, :adp_id, :ad_account_id])
     |> validate_inclusion(:status, ActiveStatus.values())
+    |> validate_inclusion(:format, CreativeFormat.values())
   end
 end

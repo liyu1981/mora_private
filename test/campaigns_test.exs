@@ -139,6 +139,34 @@ defmodule Mora.CampaignsTest do
     assert errors_on(changeset).audience_target
   end
 
+  test "audience targeting accepts known attributes and segments, rejects unknown ones", %{
+    account: account
+  } do
+    for target <- [
+          %{"and" => [["attribute_is", ["device_type", "mobile"]]]},
+          %{"and" => [["attribute_in", ["os", ["ios", "android"]]]]},
+          %{"and" => [["location_within", ["US-CA"]]]},
+          %{"and" => [["in_segment", ["high_value"]]]}
+        ] do
+      assert {:ok, _} =
+               Campaigns.create_campaign(
+                 @adp,
+                 campaign_attrs(account.ad_account_id, %{audience_target: target})
+               )
+    end
+
+    # a generic predicate naming a non-targetable attribute is refused at write time
+    assert {:error, changeset} =
+             Campaigns.create_campaign(
+               @adp,
+               campaign_attrs(account.ad_account_id, %{
+                 audience_target: %{"and" => [["attribute_is", ["shoe_size", "42"]]]}
+               })
+             )
+
+    assert errors_on(changeset).audience_target
+  end
+
   test "a campaign cannot be created under another tenant's account" do
     {:ok, other_account} = Campaigns.create_account(@other_adp, %{name: "Other"})
 
@@ -236,6 +264,46 @@ defmodule Mora.CampaignsTest do
     assert errors_on(changeset).creative_spec
   end
 
+  test "a creative stores its format and defaults to image", %{account: account} do
+    assert {:ok, default} = Campaigns.create_creative(@adp, creative_attrs(account.ad_account_id))
+    assert default.format == :image
+
+    assert {:ok, native} =
+             Campaigns.create_creative(
+               @adp,
+               creative_attrs(account.ad_account_id, %{
+                 name: "Native card",
+                 format: "native",
+                 creative_spec: %{"headline" => "Hi", "body" => "There"}
+               })
+             )
+
+    assert native.format == :native
+  end
+
+  test "a format's required spec keys are enforced at write time", %{account: account} do
+    # a native creative without a body is refused, and the error names the field
+    assert {:error, changeset} =
+             Campaigns.create_creative(
+               @adp,
+               creative_attrs(account.ad_account_id, %{
+                 format: "native",
+                 creative_spec: %{"headline" => "Hi"}
+               })
+             )
+
+    assert Enum.any?(errors_on(changeset).creative_spec, &(&1 =~ "body"))
+
+    # an unknown format is refused rather than silently defaulted
+    assert {:error, changeset} =
+             Campaigns.create_creative(
+               @adp,
+               creative_attrs(account.ad_account_id, %{format: "banner"})
+             )
+
+    assert errors_on(changeset).format
+  end
+
   test "updating a creative re-projects the ads that use it", %{
     campaign: campaign,
     creative: creative
@@ -276,6 +344,51 @@ defmodule Mora.CampaignsTest do
              Campaigns.create_ad(
                @adp,
                ad_attrs(campaign, creative, %{budget: %{"feelings" => "good"}})
+             )
+
+    assert errors_on(changeset).budget
+  end
+
+  test "an ocpm ad requires a conversion campaign and a fixed target-cost bid", %{
+    campaign: campaign,
+    creative: creative
+  } do
+    # the shared fixture campaign is `reach`
+    assert {:error, {:validation, message}} =
+             Campaigns.create_ad(
+               @adp,
+               ad_attrs(campaign, creative, %{cost_model: "ocpm", budget: %{"bid" => 20.0}})
+             )
+
+    assert message =~ "conversion"
+
+    {:ok, conversion} =
+      Campaigns.create_campaign(
+        @adp,
+        campaign_attrs(campaign.ad_account_id, %{objective: "conversion"})
+      )
+
+    assert {:ok, ad} =
+             Campaigns.create_ad(
+               @adp,
+               ad_attrs(conversion, creative, %{cost_model: "ocpm", budget: %{"bid" => 20.0}})
+             )
+
+    assert ad.cost_model == :ocpm
+
+    # a paced ocpm budget is refused: pacing's anchor is an observed impression
+    # price, the wrong unit for a per-action target
+    assert {:error, changeset} =
+             Campaigns.create_ad(
+               @adp,
+               ad_attrs(conversion, creative, %{
+                 cost_model: "ocpm",
+                 budget: %{
+                   "amount" => 500.0,
+                   "start_at" => "2026-01-01T00:00:00Z",
+                   "end_at" => "2026-12-31T00:00:00Z"
+                 }
+               })
              )
 
     assert errors_on(changeset).budget

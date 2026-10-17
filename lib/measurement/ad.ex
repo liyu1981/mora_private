@@ -76,6 +76,11 @@ defmodule Mora.Measurement.Ad do
     _ -> 0.0
   end
 
+  # OCPM is billed per impression; only the optimization target is an action. So an
+  # ocpm ad's base bid for pacing is the observed impression price, not an action
+  # charge — the same kind CPM uses. (There is no paced ocpm today, but the mapping
+  # is the one a future paced path must use.)
+  defp kind_for(:ocpm), do: :impression
   defp kind_for(:cpa), do: :action
   defp kind_for(_cost_basis), do: :impression
 end

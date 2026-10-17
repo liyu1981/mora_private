@@ -143,6 +143,7 @@ for c <- creatives do
     ad_account_id: account_id,
     name: c.name,
     status: 0,
+    format: 0,
     creative_spec: c.spec
   })
 end

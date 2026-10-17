@@ -27,6 +27,12 @@ defmodule Mora.Bidding.PlannerTest do
     ad = Planner.plan(ad)
     assert ad.bid.id == @id3
     assert ad.bid.cpa == 0.00065
+
+    # ocpm carries the target cost per action; the auction converts it to eCPM
+    ad = %{aid: @id1, bidding: %{ocpm: 12.5}}
+    ad = Planner.plan(ad)
+    assert ad.bid.id == @id1
+    assert ad.bid.ocpm == 12.5
   end
 
   test "complex ad need pacing" do

@@ -12,6 +12,8 @@ defmodule Mora.Auction.Contract do
   here from the OpenSearch `_source`, so those stages keep working unchanged.
   """
 
+  alias Mora.Fields.Enums.CreativeFormat
+
   @default_slot_ctr 1.0
 
   # Reserved expression names. A nested combinator has the same JSON shape as a
@@ -34,6 +36,7 @@ defmodule Mora.Auction.Contract do
           required(:target_spec) => term(),
           required(:landing_spec) => map(),
           required(:bidding) => map(),
+          optional(:format) => atom() | nil,
           optional(atom()) => term()
         }
 
@@ -73,11 +76,23 @@ defmodule Mora.Auction.Contract do
       target_spec: to_expr(fetch(source, "audience_target")),
       landing_spec: to_map(fetch(source, "landing_spec")),
       creative_spec: to_map(fetch(source, "creative_spec")),
+      format: to_format(fetch(source, "format")),
       bidding: normalize_bidding(fetch(source, "bidding"))
     }
   end
 
-  @cost_biases ~w(cpm cpc cpa)
+  # A document written before formats existed has no `format`; `nil` renders as the
+  # image default in `Mora.Creative.Format`. An unrecognised string is also nil
+  # rather than a raise: one malformed field must not drop the ad from a serve.
+  defp to_format(value) when is_atom(value) and not is_nil(value), do: value
+
+  defp to_format(value) when is_binary(value) do
+    Enum.find(CreativeFormat.values(), &(to_string(&1) == value))
+  end
+
+  defp to_format(_other), do: nil
+
+  @cost_biases ~w(cpm cpc cpa ocpm)
 
   @doc """
   Normalizes a stored `bidding` document into the atom-keyed map
@@ -99,6 +114,7 @@ defmodule Mora.Auction.Contract do
       has?(bidding, "cpm") -> %{cpm: to_float(fetch(bidding, "cpm"))}
       has?(bidding, "cpc") -> %{cpc: to_float(fetch(bidding, "cpc"))}
       has?(bidding, "cpa") -> %{cpa: to_float(fetch(bidding, "cpa"))}
+      has?(bidding, "ocpm") -> %{ocpm: to_float(fetch(bidding, "ocpm"))}
       true -> normalize_paced_bidding(bidding)
     end
   end

@@ -37,6 +37,12 @@ defmodule Mora.AuctionTest do
       assert_in_delta bid.ecpm, 0.01 / 0.1 / 0.01, @tolerance
     end
 
+    test "an ocpm bid converts like cpa, because it bids a target cost per action" do
+      [bid] = Auction.normalize_bids([%{id: @id1, ocpm: 0.01}])
+
+      assert_in_delta bid.ecpm, 0.01 / 0.1 / 0.01, @tolerance
+    end
+
     test "a per-bid adjustment multiplies the eCPM" do
       {:ok, _} = Context.set_bid_context(%{id: @id1, ctx: %{adjustment: 2.0}})
       on_exit(fn -> Mora.Redix.del(Context.get_key_bid_adjustment(@id1)) end)

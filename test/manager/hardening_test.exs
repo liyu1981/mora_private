@@ -147,7 +147,7 @@ defmodule Mora.ManagerHardeningTest do
         Campaigns.create_creative(@adp, %{
           name: "Budgeted creative",
           account_id: account.ad_account_id,
-          creative_spec: %{}
+          creative_spec: %{"image" => "https://example.com/i.png"}
         })
 
       {:ok, ad} =

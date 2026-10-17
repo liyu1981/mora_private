@@ -32,7 +32,9 @@ defmodule Mora.Campaigns do
   alias Mora.Auction.Contract
   alias Mora.Audit
   alias Mora.Budget
+  alias Mora.Creative.Format
   alias Mora.Fields.Enums.ActiveStatus
+  alias Mora.Fields.Enums.CreativeFormat
   alias Mora.Recall.AdsProjector
   alias Mora.Recall.AudienceUserContext
   alias Mora.Repo
@@ -43,7 +45,7 @@ defmodule Mora.Campaigns do
   alias Mora.Repo.AdCreative
 
   @objectives ["reach", "conversion"]
-  @cost_models [:cpm, :cpc, :cpa]
+  @cost_models [:cpm, :cpc, :cpa, :ocpm]
   @statuses [:active, :inactive, :archived]
 
   # The legal state machine. An archived entity is terminal: the way back is a new
@@ -60,8 +62,11 @@ defmodule Mora.Campaigns do
   @doc """
   The cost models a bid can be priced on.
 
-  `:ocpm` is deliberately absent: `Mora.Recall.AdsProjector.bidding/1` cannot price
-  it, so an ocpm ad would project an empty bid and never serve.
+  `:ocpm` is a conversion-optimized bid billed per impression: the advertiser names
+  a target cost per action, and the auction converts it to an eCPM through the
+  observed CTR/CVR (`Mora.Auction.Context.genfn_bid/2`). It is a fixed bid only; a
+  paced ocpm ad is refused because pacing's anchor is an observed impression price,
+  which is the wrong unit for a per-action target.
   """
   def cost_models, do: @cost_models
 
@@ -308,6 +313,7 @@ defmodule Mora.Campaigns do
       |> put_id("ad_creative_id")
       |> put_tenant(:adp_id, adp_id)
       |> normalize_campaign_keys()
+      |> atomize("format", CreativeFormat.values())
 
     with :ok <- require_owned_account(adp_id, fetch(attrs, :ad_account_id)) do
       # no re-projection: a new creative is used by no ads yet
@@ -327,7 +333,7 @@ defmodule Mora.Campaigns do
                  action: "create",
                  entity_type: "creative",
                  entity_id: creative.ad_creative_id,
-                 changes: new_entity_changes(creative, ~w(ad_creative_id name status))
+                 changes: new_entity_changes(creative, ~w(ad_creative_id name status format))
                }) do
           creative
         else
@@ -351,8 +357,11 @@ defmodule Mora.Campaigns do
           # the creative is the only entity whose status an update may change:
           # it has no delivery to pause, it is content rather than a flight
           |> cast(
-            attrs |> normalize_campaign_keys() |> atomize_status(),
-            [:name, :status, :creative_spec, :ad_account_id]
+            attrs
+            |> normalize_campaign_keys()
+            |> atomize_status()
+            |> atomize("format", CreativeFormat.values()),
+            [:name, :status, :format, :creative_spec, :ad_account_id]
           )
           |> validate_status()
           |> validate_creative_spec()
@@ -396,7 +405,9 @@ defmodule Mora.Campaigns do
       |> normalize_ad_keys()
 
     with :ok <- require_owned_campaign(adp_id, fetch(attrs, :cid)),
-         :ok <- require_owned_creative(adp_id, fetch(attrs, :creative_id)) do
+         :ok <- require_owned_creative(adp_id, fetch(attrs, :creative_id)),
+         :ok <-
+           require_ocpm_objective(adp_id, fetch(attrs, :cid), fetch(attrs, :cost_model)) do
       transact_reindex(
         adp_id,
         fn ->
@@ -422,7 +433,13 @@ defmodule Mora.Campaigns do
     with %AdAd{} = ad <- get_ad(adp_id, id),
          :ok <- check_concurrency(ad, attrs),
          :ok <- require_owned_campaign(adp_id, fetch(attrs, :cid)),
-         :ok <- require_owned_creative(adp_id, fetch(attrs, :creative_id)) do
+         :ok <- require_owned_creative(adp_id, fetch(attrs, :creative_id)),
+         :ok <-
+           require_ocpm_objective(
+             adp_id,
+             fetch(attrs, :cid) || ad.cid,
+             fetch(attrs, :cost_model) || ad.cost_model
+           ) do
       transact_reindex(
         adp_id,
         fn ->
@@ -789,37 +806,20 @@ defmodule Mora.Campaigns do
   end
 
   # The audience target must both parse as an expression and name only functions
-  # that exist, or the audience filter drops the ad (or raises) at serve time.
+  # (and, for the generic predicates, attributes) that exist, or the audience filter
+  # drops the ad (or raises) at serve time.
   defp validate_audience_target(changeset) do
     target = get_field(changeset, :audience_target)
 
     try do
-      expr = Contract.to_expr(target)
-      known = Map.keys(AudienceUserContext.user_fns())
-
-      case expression_functions(expr) -- known do
-        [] ->
-          changeset
-
-        unknown ->
-          add_error(
-            changeset,
-            :audience_target,
-            "unknown targeting function(s): #{inspect(unknown)}; known: #{inspect(known)}"
-          )
+      case AudienceUserContext.validate(Contract.to_expr(target)) do
+        :ok -> changeset
+        {:error, message} -> add_error(changeset, :audience_target, message)
       end
     rescue
       e in ArgumentError -> add_error(changeset, :audience_target, Exception.message(e))
     end
   end
-
-  # Combinators arrive as atom-keyed tuples from Contract.to_expr/1 and leaves as
-  # {binary_name, args}, so the walk is a few fixed clauses, not a general tree.
-  defp expression_functions({:and, list}), do: Enum.flat_map(list, &expression_functions/1)
-  defp expression_functions({:or, list}), do: Enum.flat_map(list, &expression_functions/1)
-  defp expression_functions({:not, expr}), do: expression_functions(expr)
-  defp expression_functions({name, _args}) when is_binary(name), do: [name]
-  defp expression_functions(_), do: []
 
   defp validate_creative_spec(changeset) do
     spec = get_field(changeset, :creative_spec) || %{}
@@ -835,7 +835,19 @@ defmodule Mora.Campaigns do
         add_error(changeset, :creative_spec, "categories must be a list of strings")
 
       true ->
-        changeset
+        validate_creative_format(changeset, spec)
+    end
+  end
+
+  # The format's own contract: an image needs an image, a video needs a file or a
+  # VAST tag, and so on. `Mora.Creative.Format` owns the rules so the form and the
+  # response shape cannot drift from what a write is allowed to store.
+  defp validate_creative_format(changeset, spec) do
+    format = get_field(changeset, :format) || :image
+
+    case Format.validate(format, spec) do
+      :ok -> changeset
+      {:error, message} -> add_error(changeset, :creative_spec, message)
     end
   end
 
@@ -884,13 +896,19 @@ defmodule Mora.Campaigns do
   # that projects an empty `bidding` never bids, which is a data problem that
   # belongs here rather than a mystery at serve time.
   defp validate_bidding(changeset) do
-    ad = %{
-      budget: get_field(changeset, :budget),
-      cost_model: get_field(changeset, :cost_model)
-    }
+    budget = get_field(changeset, :budget)
+    cost_model = get_field(changeset, :cost_model)
+    bidding = AdsProjector.bidding(%{budget: budget, cost_model: cost_model})
 
-    case AdsProjector.bidding(ad) do
-      bidding when map_size(bidding) == 0 ->
+    cond do
+      cost_model == :ocpm and paced?(budget) ->
+        add_error(
+          changeset,
+          :budget,
+          "an ocpm ad must use a fixed target-cost bid, not a paced amount"
+        )
+
+      map_size(bidding) == 0 ->
         add_error(
           changeset,
           :budget,
@@ -899,8 +917,37 @@ defmodule Mora.Campaigns do
             "with a cost model of #{inspect(@cost_models)}"
         )
 
-      _bidding ->
+      true ->
         changeset
+    end
+  end
+
+  defp paced?(budget) when is_map(budget), do: fetch(budget, :amount) not in [nil, ""]
+  defp paced?(_budget), do: false
+
+  # OCPM optimizes toward an action, so an ocpm ad under a reach campaign is a
+  # misconfiguration the auction cannot honour. The campaign is loaded because
+  # `objective` lives there, not on the ad.
+  defp require_ocpm_objective(_adp_id, _campaign_id, cost_model)
+       when cost_model not in [:ocpm, "ocpm"],
+       do: :ok
+
+  defp require_ocpm_objective(adp_id, campaign_id, _cost_model) do
+    case Repo.one(
+           from c in AdCampaign,
+             where: c.adp_id == ^adp_id and c.ad_campaign_id == ^campaign_id,
+             select: c.objective
+         ) do
+      "conversion" ->
+        :ok
+
+      # ownership and cid validity are checked separately; a missing campaign is not
+      # this check's error to report
+      nil ->
+        :ok
+
+      _other ->
+        {:error, {:validation, "an ocpm ad requires a campaign with the conversion objective"}}
     end
   end
 

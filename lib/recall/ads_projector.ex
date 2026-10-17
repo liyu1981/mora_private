@@ -29,6 +29,7 @@ defmodule Mora.Recall.AdsProjector do
       "keywords" => keywords(creative),
       "categories" => categories(creative),
       "creative_spec" => to_map(fetch(creative, :creative_spec)),
+      "format" => format(creative),
       "placement" => to_map(fetch(campaign, :placement)),
       "audience_target" => to_map(fetch(campaign, :audience_target)),
       "landing_spec" => to_map(fetch(ad, :landing_spec)),
@@ -48,6 +49,22 @@ defmodule Mora.Recall.AdsProjector do
   @doc "The categories a category recall can match on."
   @spec categories(map() | nil) :: [String.t()]
   def categories(creative), do: string_list(creative, "categories")
+
+  @doc """
+  The creative's format as a string, defaulting to `"image"`.
+
+  Documents written before formats existed have no format; recall and the serve
+  path must treat them as images rather than as unformatted creatives.
+  """
+  @spec format(map() | nil) :: String.t()
+  def format(creative) do
+    case fetch(creative, :format) do
+      nil -> "image"
+      value when is_atom(value) -> to_string(value)
+      value when is_binary(value) -> value
+      _other -> "image"
+    end
+  end
 
   defp string_list(creative, key) do
     case fetch(creative, :creative_spec) do
@@ -142,6 +159,7 @@ defmodule Mora.Recall.AdsProjector do
   defp cost_bias(:cpm), do: :cpm
   defp cost_bias(:cpc), do: :cpc
   defp cost_bias(:cpa), do: :cpa
+  defp cost_bias(:ocpm), do: :ocpm
   defp cost_bias(_other), do: nil
 
   defp fetch(row, _key) when is_nil(row), do: nil

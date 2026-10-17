@@ -26,6 +26,14 @@ defmodule Mora.Bidding.Planner do
     Map.put(ad, :bid, %{id: aid, cpa: cpa})
   end
 
+  # OCPM bids a target cost per action and is billed per impression. There is no
+  # paced ocpm clause: pacing's anchor is an observed impression price, the wrong
+  # unit for a per-action target, so `Mora.Campaigns` refuses a paced ocpm ad rather
+  # than letting it project a bid the auction cannot price coherently.
+  def plan(%{aid: aid, bidding: %{ocpm: ocpm}} = ad) do
+    Map.put(ad, :bid, %{id: aid, ocpm: ocpm})
+  end
+
   def plan(%{aid: aid, bidding: %{budget: budget, time_range: tr, cost_bias: :cpm}} = ad) do
     Map.put(ad, :bid, %{id: aid, cpm: Pacing.compute({aid, slot_id(ad), budget, tr, :cpm})})
   end

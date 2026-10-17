@@ -46,6 +46,8 @@ defmodule Mora.Recall.AdsProjectorTest do
       assert doc["keywords"] == ["iphone"]
       assert doc["categories"] == ["electronics"]
       assert doc["creative_spec"]["keywords"] == ["iphone"]
+      # a creative with no format projects as the image default
+      assert doc["format"] == "image"
     end
 
     test "tolerates a missing campaign or creative" do
@@ -121,8 +123,13 @@ defmodule Mora.Recall.AdsProjectorTest do
              }
     end
 
-    test "an unusable cost model yields no bid rather than a wrong one" do
+    test "an ocpm bid keys on ocpm" do
       ad = %{@ad | cost_model: :ocpm}
+      assert AdsProjector.bidding(ad) == %{"ocpm" => 1.5}
+    end
+
+    test "an unusable cost model yields no bid rather than a wrong one" do
+      ad = %{@ad | cost_model: :bogus}
       assert AdsProjector.bidding(ad) == %{}
     end
 

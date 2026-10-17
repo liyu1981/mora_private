@@ -105,6 +105,7 @@ defmodule Mora.Signal.Consumer do
     with :ok <- write_analytics_copy(payload, event_id) do
       case Event.get(payload, "type") do
         0 -> commit_budget(payload, event_id)
+        2 -> record_action(payload, event_id)
         _other -> :ok
       end
     end
@@ -155,6 +156,31 @@ defmodule Mora.Signal.Consumer do
 
       {:error, reason} ->
         Logger.error("Could not commit budget for #{event_id}: #{inspect(reason)}")
+        :ok
+    end
+  end
+
+  # An action turns no money — OCPM billed the impression — but a zero-amount row is
+  # what makes realized cost per action answerable from Postgres rather than only from
+  # the eventually-consistent analytics copy. Keyed on the event id, so a replayed
+  # action is a no-op.
+  defp record_action(payload, event_id) do
+    case Budget.record_action(%{
+           ad_ad_id: ad_ad_id_from(payload),
+           adp_id: Event.get(payload, "adp_id"),
+           ad_campaign_id: ad_campaign_id_from(payload),
+           slot_id: Event.get(payload, "slot_id"),
+           request_id: Event.get(payload, "request_id"),
+           track_id: Event.get(payload, "target_id"),
+           source_id: Event.get(payload, "source_id"),
+           event_id: event_id,
+           occurred_at: parse_timestamp(Event.get(payload, "timestamp"))
+         }) do
+      {:ok, _} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error("Could not record action for #{event_id}: #{inspect(reason)}")
         :ok
     end
   end

@@ -9,9 +9,8 @@ defmodule Mora.Signal.ConsumerTest do
 
   use Mora.DataCase
 
-  import Mock
-
   alias Mora.Budget
+  alias Mora.Repo.AdSpendLedger
   alias Mora.Signal.Consumer
 
   @adp_id "adp_consumer_test"
@@ -63,6 +62,24 @@ defmodule Mora.Signal.ConsumerTest do
     assert expect == Consumer.handle_message(:default, expect, meta())
 
     assert Budget.available_micros(@ad, @adp_id) == 8_500_000
+  end
+
+  test "an action records a zero-cost ledger row, idempotently" do
+    msg = message(impression(%{"type" => 2, "target_id" => "track_action_1"}), 7)
+
+    # an action turns no money; it is a counter for realized cost per action
+    Consumer.handle_message(:default, msg, meta())
+
+    actions = from(l in AdSpendLedger, where: l.adp_id == ^@adp_id and l.kind == :action)
+
+    assert [row] = Repo.all(actions)
+    assert row.amount_micros == 0
+    assert row.event_id == "mora.signal.cxr:0:7"
+
+    # a redelivery of the same Kafka offset is a no-op, not a second row
+    Consumer.handle_message(:default, msg, meta())
+
+    assert Repo.aggregate(actions, :count) == 1
   end
 
   test "a click does not commit the budget" do

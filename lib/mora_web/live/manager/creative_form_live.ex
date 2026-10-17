@@ -20,6 +20,11 @@ defmodule MoraWeb.Manager.CreativeFormLive do
   embed_templates "creative_form_live/*"
 
   alias Mora.Campaigns
+  alias Mora.Creative.Format
+
+  # The spec keys the form passes through verbatim for a format. Kept in one place
+  # so `new_form_values/0`, `form_values/1` and `spec_from/2` stay in step.
+  @spec_fields ~w(image width height headline body icon cta sponsor video_url vast_tag poster duration html tag_url)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -32,6 +37,31 @@ defmodule MoraWeb.Manager.CreativeFormLive do
       :new -> new(assigns)
       :edit -> edit(assigns)
     end
+  end
+
+  # A plain labelled text input, so the format-specific blocks above stay readable.
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :value, :any, default: ""
+  attr :type, :string, default: "text"
+  attr :hint, :string, default: nil
+
+  def field(assigns) do
+    ~H"""
+    <div>
+      <label for={"creative_#{@name}"} class="block text-sm font-medium text-zinc-700">
+        {@label}
+      </label>
+      <input
+        type={@type}
+        name={"creative[#{@name}]"}
+        id={"creative_#{@name}"}
+        value={@value}
+        class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+      />
+      <p :if={@hint} class="mt-1 text-xs text-zinc-500">{@hint}</p>
+    </div>
+    """
   end
 
   @impl true
@@ -52,6 +82,7 @@ defmodule MoraWeb.Manager.CreativeFormLive do
            page_title: "Edit creative",
            creative: creative,
            form: form_values(creative),
+           formats: format_options(),
            errors: %{}
          )}
     end
@@ -66,6 +97,7 @@ defmodule MoraWeb.Manager.CreativeFormLive do
        creative: nil,
        form: new_form_values(),
        accounts: Campaigns.list_accounts(socket.assigns.adp_id),
+       formats: format_options(),
        errors: %{}
      )}
   end
@@ -78,6 +110,7 @@ defmodule MoraWeb.Manager.CreativeFormLive do
     attrs = %{
       "name" => params["name"],
       "account_id" => params["ad_account_id"],
+      "format" => params["format"],
       "creative_spec" => spec
     }
 
@@ -115,30 +148,44 @@ defmodule MoraWeb.Manager.CreativeFormLive do
     end
   end
 
+  # The format control is a live select: it decides which spec fields the form
+  # shows. The value is kept in `form` so a submit sends it like any other field.
+  def handle_event("format_changed", %{"creative" => params}, socket) do
+    {:noreply, assign(socket, form: Map.merge(socket.assigns.form, params))}
+  end
+
   defp new_form_values do
-    %{
+    base = %{
       "name" => "",
       "ad_account_id" => "",
-      "image" => "",
-      "headline" => "",
-      "body" => "",
+      "format" => "image",
       "keywords" => "",
       "categories" => ""
     }
+
+    Enum.reduce(@spec_fields, base, fn key, acc -> Map.put(acc, key, "") end)
   end
 
   defp form_values(creative) do
     spec = creative.creative_spec || %{}
 
-    %{
+    base = %{
       "name" => creative.name || "",
       "ad_account_id" => creative.ad_account_id || "",
-      "image" => spec["image"] || "",
-      "headline" => spec["headline"] || "",
-      "body" => spec["body"] || "",
+      "format" => to_string(creative.format || :image),
       "keywords" => spec["keywords"] |> List.wrap() |> Enum.join(", "),
       "categories" => spec["categories"] |> List.wrap() |> Enum.join(", ")
     }
+
+    # the format-specific past-through keys, so the map above stays short and the
+    # field list has one home
+    Enum.reduce(@spec_fields, base, fn key, acc -> Map.put(acc, key, spec[key] || "") end)
+  end
+
+  defp format_options do
+    Enum.map(Format.values(), fn format ->
+      %{value: to_string(format), label: Format.label(format)}
+    end)
   end
 
   # Builds the spec map: the structured fields become the common keys, comma
@@ -149,10 +196,10 @@ defmodule MoraWeb.Manager.CreativeFormLive do
   defp spec_from(params, existing) do
     base = if existing, do: existing.creative_spec || %{}, else: %{}
 
+    base =
+      Enum.reduce(@spec_fields, base, fn key, acc -> put_present(acc, key, params[key]) end)
+
     base
-    |> put_present("image", params["image"])
-    |> put_present("headline", params["headline"])
-    |> put_present("body", params["body"])
     |> put_list("keywords", params["keywords"])
     |> put_list("categories", params["categories"])
   end

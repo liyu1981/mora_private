@@ -10,6 +10,19 @@ defmodule Mora.Fields.Enums do
     }
   )
 
+  # The renderable shape of a creative. `image` is the historical implicit format
+  # and the default, so existing rows keep working; the others are opt-in and get
+  # per-format validation (see `Mora.Creative.Format`).
+  defenum(
+    CreativeFormat,
+    %{
+      image: 0,
+      native: 1,
+      video: 2,
+      html: 3
+    }
+  )
+
   defenum(
     AdCostModel,
     %{

@@ -186,6 +186,43 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
     assert created.audience_target == %{}
   end
 
+  test "the structured controls build attribute and segment predicates", %{conn: conn} do
+    {:ok, account} = Campaigns.create_account(@adp, %{name: "Attr account", currency: "USD"})
+
+    {:ok, view, _html} = live(conn, "/manager/campaigns/new")
+
+    form =
+      form(view, "#campaign-form", %{
+        campaign: %{
+          name: "Attribute campaign",
+          ad_account_id: account.ad_account_id,
+          objective: "reach",
+          placement: Jason.encode!(%{"slot_ids" => ["slot1"]}),
+          audience_gender: "any",
+          audience_age_min: "",
+          audience_age_max: "",
+          audience_device: "mobile",
+          audience_os: "any",
+          audience_browser: "any",
+          audience_language: "en",
+          audience_segment: "high_value"
+        }
+      })
+
+    assert {:error, {:live_redirect, %{to: _path}}} = render_submit(form)
+
+    assert [created] =
+             Enum.filter(Campaigns.list_campaigns(@adp), &(&1.name == "Attribute campaign"))
+
+    assert created.audience_target == %{
+             "and" => [
+               ["attribute_is", ["device_type", "mobile"]],
+               ["attribute_is", ["language", "en"]],
+               ["in_segment", ["high_value"]]
+             ]
+           }
+  end
+
   test "an invalid audience target in the JSON editor keeps the input and shows the error", %{
     conn: conn,
     account: account
@@ -266,7 +303,7 @@ defmodule MoraWeb.Manager.CampaignsLiveTest do
       Campaigns.create_creative(@adp, %{
         name: "UI creative",
         account_id: account.ad_account_id,
-        creative_spec: %{"keywords" => ["ui"]}
+        creative_spec: %{"keywords" => ["ui"], "image" => "https://example.com/i.png"}
       })
 
     {:ok, ad} =

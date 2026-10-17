@@ -11,6 +11,7 @@ defmodule Mora.Render do
   """
 
   alias Mora.ChRepo.SignalCxrType
+  alias Mora.Creative.Format
   alias Mora.Signal.Event
   alias Mora.Tracking
 
@@ -96,15 +97,19 @@ defmodule Mora.Render do
     Map.get(placement, :slot_id) || Map.get(placement, "slot_id")
   end
 
-  @doc "The creative spec, minus the internal recall terms."
+  @doc """
+  The rendered creative: the spec minus the internal recall terms, with the format
+  made explicit, shaped by `Mora.Creative.Format`.
+  """
   @spec creative(map()) :: map()
   def creative(ad) do
-    ad
-    |> Map.get(:creative_spec)
-    |> case do
-      %{} = spec -> Map.drop(spec, ["keywords", "categories"])
-      _ -> %{}
-    end
+    spec =
+      case Map.get(ad, :creative_spec) do
+        %{} = spec -> spec
+        _ -> %{}
+      end
+
+    Format.render(Map.get(ad, :format), spec)
   end
 
   @doc "The advertiser's landing URL."

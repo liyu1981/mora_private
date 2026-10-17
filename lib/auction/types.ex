@@ -5,7 +5,8 @@ defmodule Mora.Auction.Types do
           required(:id) => String.t(),
           optional(:cpm) => float(),
           optional(:cpc) => float(),
-          optional(:cpa) => float()
+          optional(:cpa) => float(),
+          optional(:ocpm) => float()
         }
 
   @type normalized_bid ::

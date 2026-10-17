@@ -72,7 +72,11 @@ defmodule Mora.TestDriveTest do
       Campaigns.create_creative(@adp, %{
         name: "Test drive creative",
         account_id: account.ad_account_id,
-        creative_spec: %{"keywords" => ["testdrive"], "headline" => "Hi"}
+        creative_spec: %{
+          "keywords" => ["testdrive"],
+          "headline" => "Hi",
+          "image" => "https://example.com/i.png"
+        }
       })
 
     {:ok, ad} =
@@ -241,7 +245,7 @@ defmodule Mora.TestDriveTest do
         Campaigns.create_creative(@adp, %{
           name: "Female creative",
           account_id: account.ad_account_id,
-          creative_spec: %{"keywords" => ["femaleonly"]}
+          creative_spec: %{"keywords" => ["femaleonly"], "image" => "https://example.com/i.png"}
         })
 
       {:ok, f_ad} =

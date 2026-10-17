@@ -77,6 +77,8 @@ defmodule Mora.Recall.GeneralAdsIndex do
         # recall terms
         keywords: %{type: "text"},
         categories: %{type: "keyword"},
+        # the creative's format; a keyword so a future slot↔format filter can use it
+        format: %{type: "keyword"},
         # placement is inherited from AdCampaign
         placement: %{type: "object", enabled: false},
         # audience_target is inherited from AdCampaign

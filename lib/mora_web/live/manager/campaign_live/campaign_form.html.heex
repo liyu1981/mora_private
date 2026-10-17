@@ -157,8 +157,97 @@
           </p>
         </fieldset>
 
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label for="campaign_audience_device" class="block text-sm text-zinc-600">Device</label>
+            <select
+              name="campaign[audience_device]"
+              id="campaign_audience_device"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            >
+              <option value="any" selected={@form["audience_device"] in [nil, "", "any"]}>
+                Any
+              </option>
+              <option
+                :for={value <- ~w(mobile desktop tablet)}
+                value={value}
+                selected={@form["audience_device"] == value}
+              >
+                {value}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label for="campaign_audience_os" class="block text-sm text-zinc-600">OS</label>
+            <select
+              name="campaign[audience_os]"
+              id="campaign_audience_os"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            >
+              <option value="any" selected={@form["audience_os"] in [nil, "", "any"]}>
+                Any
+              </option>
+              <option
+                :for={value <- ~w(ios android windows macos linux)}
+                value={value}
+                selected={@form["audience_os"] == value}
+              >
+                {value}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label for="campaign_audience_browser" class="block text-sm text-zinc-600">Browser</label>
+            <select
+              name="campaign[audience_browser]"
+              id="campaign_audience_browser"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            >
+              <option value="any" selected={@form["audience_browser"] in [nil, "", "any"]}>
+                Any
+              </option>
+              <option
+                :for={value <- ~w(chrome safari firefox edge)}
+                value={value}
+                selected={@form["audience_browser"] == value}
+              >
+                {value}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="campaign_audience_language" class="block text-sm text-zinc-600">
+              Language <span class="text-zinc-400">(optional, e.g. en)</span>
+            </label>
+            <input
+              type="text"
+              name="campaign[audience_language]"
+              id="campaign_audience_language"
+              value={@form["audience_language"]}
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+          </div>
+          <div>
+            <label for="campaign_audience_segment" class="block text-sm text-zinc-600">
+              Segment <span class="text-zinc-400">(first-party membership)</span>
+            </label>
+            <input
+              type="text"
+              name="campaign[audience_segment]"
+              id="campaign_audience_segment"
+              value={@form["audience_segment"]}
+              placeholder="high_value"
+              class="mt-1 block w-full rounded-lg border-zinc-300 text-zinc-900 focus:ring-0 sm:text-sm"
+            />
+          </div>
+        </div>
+
         <p class="text-xs text-zinc-400">
-          Targets everyone when gender is Any and the age range is blank.
+          Targets everyone when every field above is left at Any or blank. An expression
+          with `or` / `not`, or a function the builder does not model, uses the JSON editor.
         </p>
       </div>
 

@@ -80,6 +80,11 @@ defmodule Mora.Auction do
           gfn_adj = Context.genfn_bid(:adjustment, bid)
           Map.put(bid, :ecpm, gfn_adj.(gfn_cpa.(cpa)))
 
+        %{id: _, ocpm: ocpm} ->
+          gfn_ocpm = Context.genfn_bid(:ocpm, bid)
+          gfn_adj = Context.genfn_bid(:adjustment, bid)
+          Map.put(bid, :ecpm, gfn_adj.(gfn_ocpm.(ocpm)))
+
         _ ->
           raise "unknown bid type"
       end

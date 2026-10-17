@@ -13,6 +13,7 @@ defmodule Mora.Repo.AdSpendLedger do
     field :track_id, :string
     field :reservation_id, :integer
     field :source_id, :string
+    field :event_id, :string
     field :amount_micros, :integer
     field :currency, :string, default: "USD"
     field :kind, Mora.Fields.Enums.SpendKind
@@ -32,6 +33,7 @@ defmodule Mora.Repo.AdSpendLedger do
       :track_id,
       :reservation_id,
       :source_id,
+      :event_id,
       :amount_micros,
       :currency,
       :kind,

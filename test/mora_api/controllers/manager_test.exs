@@ -287,6 +287,35 @@ defmodule MoraApi.Controllers.ManagerTest do
     assert Campaigns.get_campaign(@adp, campaign.ad_campaign_id).name == "Tenant A campaign"
   end
 
+  # --- creatives ----------------------------------------------------------------
+
+  test "a creative's format is accepted and returned", %{conn: conn, account: account} do
+    conn =
+      post(conn, "/api/v1/creatives", %{
+        name: "Native card",
+        account_id: account.ad_account_id,
+        format: "native",
+        creative_spec: %{"headline" => "Hi", "body" => "There"}
+      })
+
+    body = json_response(conn, 201)["data"]
+    assert body["format"] == "native"
+    assert body["creative_spec"]["headline"] == "Hi"
+  end
+
+  test "a creative missing its format's required keys is a 422", %{conn: conn, account: account} do
+    conn =
+      post(conn, "/api/v1/creatives", %{
+        name: "Bad native",
+        account_id: account.ad_account_id,
+        format: "native",
+        creative_spec: %{"headline" => "Hi"}
+      })
+
+    body = json_response(conn, 422)
+    assert body["details"]["creative_spec"]
+  end
+
   # --- ads and budget -----------------------------------------------------------
 
   test "ad create with a stale write is a 409 and a projection failure a 503", %{
@@ -304,7 +333,7 @@ defmodule MoraApi.Controllers.ManagerTest do
       Campaigns.create_creative(@adp, %{
         name: "For ads creative",
         account_id: account.ad_account_id,
-        creative_spec: %{"keywords" => ["iphone"]}
+        creative_spec: %{"keywords" => ["iphone"], "image" => "https://example.com/i.png"}
       })
 
     ad_body = %{
@@ -348,7 +377,7 @@ defmodule MoraApi.Controllers.ManagerTest do
       Campaigns.create_creative(@adp, %{
         name: "Budget creative",
         account_id: account.ad_account_id,
-        creative_spec: %{}
+        creative_spec: %{"image" => "https://example.com/i.png"}
       })
 
     {:ok, ad} =
@@ -388,7 +417,7 @@ defmodule MoraApi.Controllers.ManagerTest do
       Campaigns.create_creative(@adp, %{
         name: "Metrics creative",
         account_id: account.ad_account_id,
-        creative_spec: %{}
+        creative_spec: %{"image" => "https://example.com/i.png"}
       })
 
     {:ok, ad} =
@@ -455,7 +484,7 @@ defmodule MoraApi.Controllers.ManagerTest do
       Campaigns.create_creative(@adp, %{
         name: "Spend creative",
         account_id: account.ad_account_id,
-        creative_spec: %{}
+        creative_spec: %{"image" => "https://example.com/i.png"}
       })
 
     {:ok, ad} =

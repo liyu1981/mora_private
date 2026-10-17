@@ -235,6 +235,7 @@ defmodule MoraApi.Controllers.Manager do
       "account_id" => c.ad_account_id,
       "name" => c.name,
       "status" => to_string(c.status),
+      "format" => to_string(c.format),
       "creative_spec" => c.creative_spec,
       "inserted_at" => iso(c.inserted_at),
       "updated_at" => iso(c.updated_at)

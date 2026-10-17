@@ -48,6 +48,9 @@
         <option value="cpa" selected={@form["cost_model"] == "cpa"}>
           CPA — pay per action
         </option>
+        <option value="ocpm" selected={@form["cost_model"] == "ocpm"}>
+          OCPM — pay per impression, optimize for an action
+        </option>
       </select>
       <p :if={@errors["cost_model"]} class="mt-1 text-xs text-rose-600">
         {@errors["cost_model"]}
@@ -63,7 +66,8 @@
 
       <div>
         <label for="ad_bid" class="block text-sm text-zinc-600">
-          Fixed bid <span class="text-zinc-400">(per impression/click/action)</span>
+          Fixed bid
+          <span class="text-zinc-400">(CPM per mille; CPC per click; CPA/OCPM target per action)</span>
         </label>
         <input
           type="number"

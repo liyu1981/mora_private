@@ -190,6 +190,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
         account_id: %Schema{type: :string},
         name: %Schema{type: :string},
         status: %Schema{type: :string, enum: ~w(active inactive archived)},
+        format: %Schema{type: :string, enum: ~w(image native video html)},
         creative_spec: %Schema{
           type: :object,
           description: "renderable spec; keywords/categories feed keyword and category recall",
@@ -214,6 +215,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
       properties: %{
         name: %Schema{type: :string},
         account_id: %Schema{type: :string},
+        format: %Schema{type: :string, enum: ~w(image native video html)},
         creative_spec: %Schema{type: :object}
       },
       required: [:name],
@@ -228,6 +230,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
       properties: %{
         name: %Schema{type: :string},
         status: %Schema{type: :string, enum: ~w(active inactive archived)},
+        format: %Schema{type: :string, enum: ~w(image native video html)},
         creative_spec: %Schema{type: :object},
         expected_updated_at: %Schema{type: :string, format: :date_time}
       },
@@ -244,7 +247,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
         campaign_id: %Schema{type: :string},
         creative_id: %Schema{type: :string},
         status: %Schema{type: :string, enum: ~w(active inactive archived)},
-        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa)},
+        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa ocpm)},
         landing_spec: %Schema{type: :object, description: "must include a url"},
         budget: %Schema{
           type: :object,
@@ -278,7 +281,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
       properties: %{
         campaign_id: %Schema{type: :string},
         creative_id: %Schema{type: :string},
-        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa)},
+        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa ocpm)},
         landing_spec: %Schema{type: :object},
         budget: %Schema{type: :object},
         schedule: %Schema{type: :object}
@@ -295,7 +298,7 @@ defmodule MoraApi.Controllers.ManagerSchemas do
       properties: %{
         campaign_id: %Schema{type: :string},
         creative_id: %Schema{type: :string},
-        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa)},
+        cost_model: %Schema{type: :string, enum: ~w(cpm cpc cpa ocpm)},
         landing_spec: %Schema{type: :object},
         budget: %Schema{type: :object},
         schedule: %Schema{type: :object},

@@ -25,6 +25,12 @@ defmodule MoraWeb.Manager.CampaignLive do
   alias Mora.Manager.Report
   alias Mora.Recall.AdsProjector
 
+  # The fixed value sets the audience builder offers for the attribute predicates.
+  # A language is free text; a segment id is free text.
+  @devices ~w(mobile desktop tablet)
+  @operating_systems ~w(ios android windows macos linux)
+  @browsers ~w(chrome safari firefox edge)
+
   @impl true
   def mount(_params, _session, socket) do
     {:ok, assign(socket, :audience_mode, :simple)}
@@ -285,16 +291,13 @@ defmodule MoraWeb.Manager.CampaignLive do
   end
 
   defp new_form_values do
-    %{
+    Map.merge(empty_audience(), %{
       "name" => "",
       "ad_account_id" => "",
       "objective" => "reach",
       "placement" => Jason.encode!(%{"slot_ids" => ["slot1"]}, pretty: true),
-      "audience_target" => Jason.encode!(%{}, pretty: true),
-      "audience_gender" => "any",
-      "audience_age_min" => "",
-      "audience_age_max" => ""
-    }
+      "audience_target" => Jason.encode!(%{}, pretty: true)
+    })
   end
 
   defp form_values(campaign) do
@@ -304,7 +307,7 @@ defmodule MoraWeb.Manager.CampaignLive do
           fields
 
         :unsupported ->
-          %{"audience_gender" => "any", "audience_age_min" => "", "audience_age_max" => ""}
+          empty_audience()
       end
 
     Map.merge(fields, %{
@@ -358,6 +361,11 @@ defmodule MoraWeb.Manager.CampaignLive do
       []
       |> add_gender(params["audience_gender"])
       |> add_age(params["audience_age_min"], params["audience_age_max"])
+      |> add_attribute_is("device_type", params["audience_device"], @devices)
+      |> add_attribute_is("os", params["audience_os"], @operating_systems)
+      |> add_attribute_is("browser", params["audience_browser"], @browsers)
+      |> add_attribute_text("language", params["audience_language"])
+      |> add_segment(params["audience_segment"])
 
     if conditions == [] do
       %{}
@@ -383,6 +391,34 @@ defmodule MoraWeb.Manager.CampaignLive do
         conditions
     end
   end
+
+  # A value from a known set; "any" and blank are the opt-out.
+  defp add_attribute_is(conditions, attr, value, allowed) do
+    if value in allowed do
+      conditions ++ [["attribute_is", [attr, value]]]
+    else
+      conditions
+    end
+  end
+
+  # A free-text value (a language code), skipped when blank.
+  defp add_attribute_text(conditions, attr, value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> conditions
+      trimmed -> conditions ++ [["attribute_is", [attr, trimmed]]]
+    end
+  end
+
+  defp add_attribute_text(conditions, _attr, _value), do: conditions
+
+  defp add_segment(conditions, segment) when is_binary(segment) do
+    case String.trim(segment) do
+      "" -> conditions
+      trimmed -> conditions ++ [["in_segment", [trimmed]]]
+    end
+  end
+
+  defp add_segment(conditions, _segment), do: conditions
 
   defp parse_int(value) when is_binary(value) do
     case Integer.parse(String.trim(value)) do
@@ -423,6 +459,21 @@ defmodule MoraWeb.Manager.CampaignLive do
          {:simple,
           %{acc | "audience_age_min" => to_string(min), "audience_age_max" => to_string(max)}}}
 
+      ["attribute_is", ["device_type", value]], {:simple, acc} when value in @devices ->
+        {:cont, {:simple, %{acc | "audience_device" => value}}}
+
+      ["attribute_is", ["os", value]], {:simple, acc} when value in @operating_systems ->
+        {:cont, {:simple, %{acc | "audience_os" => value}}}
+
+      ["attribute_is", ["browser", value]], {:simple, acc} when value in @browsers ->
+        {:cont, {:simple, %{acc | "audience_browser" => value}}}
+
+      ["attribute_is", ["language", value]], {:simple, acc} when is_binary(value) ->
+        {:cont, {:simple, %{acc | "audience_language" => value}}}
+
+      ["in_segment", [segment]], {:simple, acc} when is_binary(segment) ->
+        {:cont, {:simple, %{acc | "audience_segment" => segment}}}
+
       _unsupported, _acc ->
         {:halt, :unsupported}
     end)
@@ -431,7 +482,16 @@ defmodule MoraWeb.Manager.CampaignLive do
   defp parse_audience(_other), do: :unsupported
 
   defp empty_audience do
-    %{"audience_gender" => "any", "audience_age_min" => "", "audience_age_max" => ""}
+    %{
+      "audience_gender" => "any",
+      "audience_age_min" => "",
+      "audience_age_max" => "",
+      "audience_device" => "any",
+      "audience_os" => "any",
+      "audience_browser" => "any",
+      "audience_language" => "",
+      "audience_segment" => ""
+    }
   end
 
   defp decode_map(text, field) when is_binary(text) do

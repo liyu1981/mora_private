@@ -237,6 +237,28 @@ defmodule Mora.Budget do
   end
 
   @doc """
+  Records an action event at zero cost, so realized cost per action is answerable
+  from the authoritative ledger.
+
+  An OCPM ad is billed per impression, so the matching impression already charged it;
+  this row is a counter, keyed on the event id. A replayed event (the same Kafka
+  offset after a rebalance) is a no-op rather than a second row.
+  """
+  @spec record_action(map()) :: {:ok, AdSpendLedger.t() | :duplicate} | {:error, term()}
+  def record_action(attrs) do
+    attrs = Map.put(attrs, :occurred_at, Map.get(attrs, :occurred_at) || DateTime.utc_now())
+
+    %AdSpendLedger{}
+    |> AdSpendLedger.changeset(ledger_attrs(Map.put(attrs, :kind, :action), 0, nil))
+    |> Repo.insert(on_conflict: :nothing, conflict_target: [:adp_id, :event_id])
+    |> case do
+      {:ok, %AdSpendLedger{id: nil}} -> {:ok, :duplicate}
+      {:ok, entry} -> {:ok, entry}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
   Returns an uncommitted reservation's budget to the pool.
 
   Idempotent: a reservation that is no longer `:reserved` is left alone.
@@ -534,6 +556,7 @@ defmodule Mora.Budget do
       track_id: Map.get(attrs, :track_id),
       reservation_id: reservation_id,
       source_id: Map.get(attrs, :source_id),
+      event_id: Map.get(attrs, :event_id),
       amount_micros: amount_micros,
       currency: Map.get(attrs, :currency) || @default_currency,
       kind: Map.get(attrs, :kind) || :impression,

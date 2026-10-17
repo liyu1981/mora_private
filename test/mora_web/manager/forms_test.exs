@@ -41,7 +41,7 @@ defmodule MoraWeb.Manager.FormsTest do
       Campaigns.create_creative(@adp, %{
         name: "Forms creative",
         account_id: account.ad_account_id,
-        creative_spec: %{"keywords" => ["forms"]}
+        creative_spec: %{"keywords" => ["forms"], "image" => "https://example.com/i.png"}
       })
 
     conn = log_in(build_conn())
@@ -207,11 +207,17 @@ defmodule MoraWeb.Manager.FormsTest do
   test "a creative can be created with structured spec fields", %{conn: conn, account: account} do
     {:ok, view, _html} = live(conn, "/manager/creatives/new")
 
+    # the native format renders the headline/body fields; the image format does not
+    view
+    |> form("#creative-form")
+    |> render_change(%{creative: %{format: "native"}})
+
     form =
       form(view, "#creative-form", %{
         creative: %{
           name: "Structured creative",
           ad_account_id: account.ad_account_id,
+          format: "native",
           image: "https://example.com/i.png",
           headline: "Headline",
           body: "Body text",
@@ -225,8 +231,10 @@ defmodule MoraWeb.Manager.FormsTest do
     [creative] =
       Enum.filter(Campaigns.list_creatives(@adp), &(&1.name == "Structured creative"))
 
+    assert creative.format == :native
     assert creative.creative_spec["image"] == "https://example.com/i.png"
     assert creative.creative_spec["headline"] == "Headline"
+    assert creative.creative_spec["body"] == "Body text"
     # comma lists become arrays
     assert creative.creative_spec["keywords"] == ["iphone", "smartphone"]
     assert creative.creative_spec["categories"] == ["electronics"]
@@ -240,8 +248,14 @@ defmodule MoraWeb.Manager.FormsTest do
       Campaigns.create_creative(@adp, %{
         name: "Rich creative",
         account_id: account.ad_account_id,
+        format: :native,
         # a key the form has no field for
-        creative_spec: %{"headline" => "Old", "custom_field" => "keep me"}
+        creative_spec: %{
+          "headline" => "Old",
+          "body" => "Body",
+          "image" => "https://example.com/i.png",
+          "custom_field" => "keep me"
+        }
       })
 
     {:ok, view, _html} = live(conn, "/manager/creatives/#{creative.ad_creative_id}/edit")
@@ -250,9 +264,10 @@ defmodule MoraWeb.Manager.FormsTest do
       form(view, "#creative-form", %{
         creative: %{
           name: "Rich creative renamed",
+          format: "native",
           headline: "New",
+          body: "Body",
           image: "",
-          body: "",
           keywords: "",
           categories: ""
         }

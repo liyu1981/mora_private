@@ -22,6 +22,11 @@ defmodule Mora.Auction.Context do
     BidCalculator.genfn_cpa_to_cpm(ctr, cvr)
   end
 
+  # OCPM is billed per impression but bids a target cost per action, so the
+  # conversion to eCPM is CPA's; only the billing kind differs (see
+  # `Mora.Measurement.Ad.kind_for/1`).
+  def genfn_bid(:ocpm, bid), do: genfn_bid(:cpa, bid)
+
   def genfn_bid(:cpc, %{id: id} = _bid) do
     %{ctr: system_ctr} = get_system_context(:ctr)
 

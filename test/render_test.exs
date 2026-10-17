@@ -56,6 +56,13 @@ defmodule Mora.RenderTest do
     refute Map.has_key?(ad["creative"], "categories")
   end
 
+  test "tags the creative with its format" do
+    [ad] = Render.render(@pipeline)["ads"]
+
+    # the ad carries no format, so it renders as the image default
+    assert ad["creative"]["format"] == "image"
+  end
+
   test "builds impression and click tracking urls from the track id" do
     [ad] = Render.render(@pipeline)["ads"]
 

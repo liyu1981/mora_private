@@ -66,7 +66,11 @@ defmodule MoraWeb.Manager.TestDriveLiveTest do
       Campaigns.create_creative(@adp, %{
         name: "Drive UI creative",
         account_id: account.ad_account_id,
-        creative_spec: %{"keywords" => ["driveui"], "headline" => "Drive UI"}
+        creative_spec: %{
+          "keywords" => ["driveui"],
+          "headline" => "Drive UI",
+          "image" => "https://example.com/i.png"
+        }
       })
 
     {:ok, ad} =
