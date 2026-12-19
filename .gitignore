@@ -43,3 +43,9 @@ priv/static/favicon-*
 priv/static/images/*-*.svg
 priv/static/images/*.gz
 priv/static/robots-*
+
+# atrain local state
+/.atrain/
+*.db-wal
+*.db-shm
+
